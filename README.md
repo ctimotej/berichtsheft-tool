@@ -28,8 +28,10 @@ from the plan) → edit the lines → *Unterschreiben* → *In Word öffnen* / *
   in the settings). Within the year the **date** decides: the Lernfelder follow each other in order, each for a share of the
   year matching its hours (e.g. 1st year from August: LF1 until mid-September, then LF2, …; around a change both are used).
   This can be switched off in the settings (then all Lernfelder of the year). Any Lernfeld can be selected instead – in *Neuer Bericht* (list „Lernfelder“) or per day in the editor
-  (*Lernfelder…*). The Abteilung **„Berufsschule“** turns a whole week into school days (choose it in *Neuer Bericht* or as
-  „Einsatz“ in the plan); a Berufsschule block in the plan without Lernfelder uses those of the Ausbildungsjahr.
+  (*Lernfelder…*). **Berufsschule is not an Abteilung**: it is a day type
+  (per day in *Neuer Bericht* and the editor) and a kind of period in the *Planung* (a Berufsschule block makes its days
+  school days). A block without chosen Lernfelder uses the ones taught at that time; a week with only school days gets
+  „Berufsschule“ as the header text.
 - **Line wrapping:** entries longer than a form line continue on the next line (width per template,
   default 95 characters); the editor shows how many lines each day really needs
 - **Wochenübersicht:** every week of the training as a grid – missing, draft, signed,

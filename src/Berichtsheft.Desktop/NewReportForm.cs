@@ -131,23 +131,7 @@ internal sealed class NewReportForm : Form
         using var s = _host.Open();
         var unit = SelectedUnit;
         if (unit == null || _info == null) return;
-        if (unit.IsSchool)
-        {
-            // Abteilung "Berufsschule": every normal day becomes a school day, no Themen needed
-            for (var i = 0; i < 5; i++)
-                if (Ui.DayTypeKeys[Math.Max(0, _types[i].SelectedIndex)] == "work") _types[i].SelectedIndex = Array.IndexOf(Ui.DayTypeKeys, "school");
-            CheckTopics(Array.Empty<int>());
-        }
-        else
-        {
-            for (var i = 0; i < 5; i++)
-            {
-                var planned = _info.DayTypes.GetValueOrDefault(_info.StartDate.AddDays(i), "work");
-                if (Ui.DayTypeKeys[Math.Max(0, _types[i].SelectedIndex)] == "school" && planned == "work") _types[i].SelectedIndex = 0;
-            }
-            CheckTopics(s.Units.DefaultTopics(unit.Id));
-        }
-        UpdateSchoolState();
+        CheckTopics(s.Units.DefaultTopics(unit.Id));
     }
 
     private void UpdateSchoolState()

@@ -18,7 +18,7 @@ public static class Seeder
         "lernfelder/Lernfelder_LF10-LF12_Digitale_Vernetzung.json",
     };
 
-    private const string CatalogFlag = "seed:catalog", LernfelderFlag = "seed:lernfelder_v1", SchoolUnitFlag = "seed:school_unit_v1", TemplateFlag = "seed:template";
+    private const string CatalogFlag = "seed:catalog", LernfelderFlag = "seed:lernfelder_v1", NoSchoolUnitFlag = "seed:no_school_unit_v1", TemplateFlag = "seed:template";
 
     public static void SeedIfNeeded(BerichtsheftDbContext db, BerichtsheftContext ctx)
     {
@@ -59,16 +59,17 @@ public static class Seeder
             }
         });
 
-        // 3. the Abteilung "Berufsschule" (weeks with only school days)
-        Once(SchoolUnitFlag, () => !db.Units.Any(u => u.IsSchool), () =>
+        // 3. older versions had an Abteilung "Berufsschule". Berufsschule is a day type and a kind of plan period, not an
+        //    Abteilung: its plan periods become Berufsschule blocks (Lernfelder by date), reports keep their header text
+        Once(NoSchoolUnitFlag, () => db.Units.Any(u => u.IsSchool), () =>
         {
-            var existing = db.Units.AsEnumerable().FirstOrDefault(u => u.Name.Equals(UnitService.SchoolUnitName, StringComparison.OrdinalIgnoreCase));
-            if (existing != null) existing.IsSchool = true;
-            else db.Units.Add(new UnitEntity
+            var ids = db.Units.Where(u => u.IsSchool).Select(u => u.Id).ToList();
+            foreach (var p in db.PlanPeriods.Where(p => p.Kind == "rotation" && p.UnitId != null && ids.Contains(p.UnitId.Value)))
             {
-                Name = UnitService.SchoolUnitName, IsSchool = true, Active = true, SortOrder = 1000,
-                Description = "Berufsschulwochen: alle Tage sind Schultage mit Themen aus den Lernfeldern des Ausbildungsjahres.",
-            });
+                p.Kind = "school"; p.UnitId = null; p.DepartmentIds = new();
+            }
+            foreach (var r in db.Reports.Where(r => r.UnitId != null && ids.Contains(r.UnitId.Value))) r.UnitId = null;
+            db.Units.RemoveRange(db.Units.Where(u => u.IsSchool));
             db.SaveChanges();
         });
 

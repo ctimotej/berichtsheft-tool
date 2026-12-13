@@ -65,7 +65,8 @@ know the database – they are pure and unit-testable.
 
 - **Setting** – key/value (JSON) for app settings and the default signature
 
-- **Unit** also has `is_school` (the Abteilung „Berufsschule“).
+- **Unit** still has `is_school` for old databases only: the Seeder turns an old Abteilung „Berufsschule“ into
+  Berufsschule plan periods and removes it.
 
 Databases that this version cannot upgrade (unknown migrations, not a database of this program) are never changed:
 `Data/DatabaseGuard.cs` moves them aside as `berichtsheft.alt-<timestamp>.db` and the program starts with a fresh database
@@ -106,8 +107,8 @@ subjects (with a hint, e.g. without training start). With *Lernfelder nach Datum
 Ausbildungsjahr proportional to its hours from the description („80 Std.“, default 80), plus the neighbour within one month of
 a change. The Lernfelder are seeded from `seed/lernfelder/*.json` once per database.
 
-**Abteilung „Berufsschule“** (`Unit.is_school`): in a report or in a rotation period of the plan it makes every day without
-an explicit type a school day; a week that consists only of school days gets „Berufsschule“ as its Abteilung.
+**Berufsschule** is a day type and a plan period kind, never an Abteilung. A week that consists only of school days gets
+„Berufsschule“ as its header text (`UnitService.SchoolWeekLabel`).
 
 **Line wrapping** (`Services/LineWrap.cs`): when rendering,
 every entry is split at word boundaries into form lines of `line_chars`; hours go next to the first line.
@@ -192,7 +193,7 @@ Unexpected exceptions become a generic message while the stack trace is written 
 | 1.1 ✅ | Azubi/Ausbilder modes, exchange folder, bulk generation, planning, Berufsschule/Lernfelder | – |
 | 1.2 ✅ | Abteilungen + Themen, subjects per school day, line wrapping, missing weeks, exam export, several trainers, Lehrjahr grouping | – |
 | 2.0 ✅ | Windows Forms desktop app replaces the web UI; exchange folder removed | |
-| 2.1 ✅ | Lernfelder LF1–LF12 of all Fachrichtungen, choice per Ausbildungsjahr, Abteilung „Berufsschule“ | `Services/Curriculum.cs` |
+| 2.1 ✅ | Lernfelder LF1–LF12 of all Fachrichtungen, choice per Ausbildungsjahr | `Services/Curriculum.cs` |
 | later | user accounts, central hosting, multi-user | models (`owner_id`), login, EF Core migrations, PostgreSQL/SQL Server |
 | 3 | SharePoint document storage, Microsoft login | `Storage/`, MSAL |
 | 4 | AI wording/variation, smarter distribution based on history | `Generation/` provider, recent-usage data already stored |

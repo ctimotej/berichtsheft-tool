@@ -107,9 +107,6 @@ public sealed class ReportService
             dayTypes[d] = holidays.ContainsKey(d) ? "holiday" : planTypes.GetValueOrDefault(d, "work");
         }
         var lernfelder = DefaultSchoolSubjects(null, planLernfelder, monday, cfg).Ids;
-        // a week of school days only belongs to the Abteilung "Berufsschule"
-        if (planUnit == null && planTopics.Count == 0 && dayTypes.Values.Any(t => t == "school") && dayTypes.Values.All(t => t is "school" or "holiday" or "vacation"))
-            planUnit = Units.SchoolUnitId();
         var number = ComputeReportNumber(cfg.TrainingStartDate, monday);
         return new WeekInfo
         {
@@ -167,6 +164,22 @@ public sealed class ReportService
         return (list.Select(d => d.Id).ToList(), hint);
     }
 
+    /// <summary>All Lernfelder taught between the two dates (per week, see <see cref="SchoolSubjectsFor"/>): the
+    /// preselection of a Berufsschule block in the plan.</summary>
+    public List<int> SchoolSubjectsBetween(DateOnly start, DateOnly end, AppSettings? cfg = null)
+    {
+        cfg ??= SettingsSvc.Get();
+        if (end < start) (start, end) = (end, start);
+        var ids = new List<int>();
+        for (var d = start; ; d = d.AddDays(7))
+        {
+            if (d > end) d = end;
+            foreach (var id in SchoolSubjectsFor(d, cfg).Ids) if (!ids.Contains(id)) ids.Add(id);
+            if (d == end) break;
+        }
+        return ids;
+    }
+
     /// <summary>Subjects for the school days of a report: request &gt; school block in the plan &gt; Ausbildungsjahr.</summary>
     private (List<int> Ids, string? Hint) DefaultSchoolSubjects(List<int>? requested, List<int> planned, DateOnly date, AppSettings cfg)
     {
@@ -199,8 +212,7 @@ public sealed class ReportService
         if (dates.Count == 0) throw new InvalidInputError("Der gewählte Zeitraum enthält keine Arbeitstage.");
         var holidays = Holidays.HolidaysBetween(start, end, cfg.FederalState);
         var (planTypes, planLernfelder) = Plan.DayPlan(start, end);
-        // Abteilung "Berufsschule": days without an explicit type are school days (holidays and vacation stay)
-        var defaultType = Units.IsSchool(req.UnitId) ? "school" : "work";
+        const string defaultType = "work"; // Berufsschule is a day type (or a school block in the plan), never an Abteilung
         var dayTypes = dates.ToDictionary(d => d, d =>
             req.DayTypes.TryGetValue(d, out var t) && t.Length > 0 ? t
             : holidays.ContainsKey(d) ? "holiday"
@@ -366,7 +378,7 @@ public sealed class ReportService
         var unitName = Units.NameOf(req.UnitId);
         if (req.UnitId is > 0 && unitName.Length == 0) throw new InvalidInputError("Die ausgewählte Abteilung existiert nicht (mehr).");
         if (unitName.Length == 0 && days.Any(d => d.Type == "school") && days.All(d => d.Type is "school" or "holiday" or "vacation"))
-            unitName = UnitService.SchoolUnitName; // a pure school week
+            unitName = UnitService.SchoolWeekLabel; // header text of a pure school week
         var iso = Iso(start);
         var options = JsonSerializer.SerializeToElement(new Dictionary<string, object?>
         {
@@ -772,7 +784,7 @@ public sealed class ReportService
             else if (workdays == 0 && !types.Values.Any(t => t == "school")) action = "no_workdays";
             else action = "create";
             var unitName = Units.NameOf(unitId);
-            if (unitName.Length == 0 && workdays == 0 && types.Values.Any(t => t == "school")) unitName = UnitService.SchoolUnitName;
+            if (unitName.Length == 0 && workdays == 0 && types.Values.Any(t => t == "school")) unitName = UnitService.SchoolWeekLabel;
             var week = new BulkWeek
             {
                 StartDate = monday, EndDate = friday, CalendarWeek = info.CalendarWeek, Year = info.Year, ReportNumber = info.ReportNumber,

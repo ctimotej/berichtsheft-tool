@@ -40,7 +40,8 @@ public sealed class SnippetEntity
 }
 
 /// <summary>UI: <i>Abteilung</i> – printed in the report header; suggests its default Themen.
-/// <see cref="IsSchool"/> marks the Abteilung "Berufsschule": choosing it makes the week's days school days.</summary>
+/// <see cref="IsSchool"/> is only kept for old databases: older versions had an Abteilung "Berufsschule"; the Seeder
+/// turns it into Berufsschule plan periods and removes it (Berufsschule is a day type, not an Abteilung).</summary>
 public sealed class UnitEntity
 {
     public int Id { get; set; }

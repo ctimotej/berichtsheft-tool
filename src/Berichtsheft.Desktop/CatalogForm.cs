@@ -88,7 +88,7 @@ internal sealed class CatalogForm : Form
             _units.Rows.Clear();
             foreach (var u in s.Units.List())
             {
-                var i = _units.Rows.Add(u.Name, u.IsSchool ? "(Berufsschule: Lernfelder des Ausbildungsjahres)" : string.Join(", ", u.TopicNames), u.Active ? "ja" : "");
+                var i = _units.Rows.Add(u.Name, string.Join(", ", u.TopicNames), u.Active ? "ja" : "");
                 _units.Rows[i].Tag = u;
             }
             var sel = _filter.SelectedIndex;
@@ -214,16 +214,13 @@ internal sealed class CatalogForm : Form
         var list = new CheckedListBox { CheckOnClick = true, Height = 150, IntegralHeight = false };
         foreach (var t in topics) list.Items.Add(t.Name, u?.TopicIds.Contains(t.Id) ?? false);
         var active = new CheckBox { Text = "Aktiv", Checked = u?.Active ?? true, AutoSize = true };
-        var school = new CheckBox { Text = "Berufsschule: alle Tage sind Schultage (Themen aus den Lernfeldern)", Checked = u?.IsSchool ?? false, AutoSize = true };
-        school.CheckedChanged += (_, _) => list.Enabled = !school.Checked;
-        list.Enabled = !school.Checked;
-        var content = Ui.Form(("Name:", name), ("", school), ("Standard-Themen:", list), ("", active));
+        var content = Ui.Form(("Name:", name), ("Standard-Themen:", list), ("", active));
         using var dlg = new EditDialog(u == null ? "Abteilung hinzufügen" : "Abteilung ändern", 460, content, () => Ui.Try(() =>
         {
             var data = new UnitIn
             {
-                Name = name.Text, Active = active.Checked, SortOrder = u?.SortOrder ?? 0, Description = u?.Description ?? "", IsSchool = school.Checked,
-                TopicIds = school.Checked ? new() : list.CheckedIndices.Cast<int>().Select(i => topics[i].Id).ToList(),
+                Name = name.Text, Active = active.Checked, SortOrder = u?.SortOrder ?? 0, Description = u?.Description ?? "",
+                TopicIds = list.CheckedIndices.Cast<int>().Select(i => topics[i].Id).ToList(),
             };
             data.Validate();
             using var s = _host.Open();
