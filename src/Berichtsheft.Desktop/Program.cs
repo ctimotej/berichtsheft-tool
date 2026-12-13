@@ -31,6 +31,9 @@ internal static class Program
             return 0;
         }
 
+        // started from Downloads or an old folder: install to / update C:\BerichtsheftGenerator and run from there
+        if (Installer.Run(args) is { } handedOver) return handedOver;
+
         // one instance only: a second start just brings the running window to the front
         var restarted = args.Contains("--restarted");
         var startHidden = args.Contains("--hidden");
@@ -49,6 +52,8 @@ internal static class Program
         try
         {
             var cfg = AppConfig.Load();
+            Ui.LogsDir = cfg.LogsDir;
+            Installer.MigrateData(cfg); // old data folder (next to an old .exe, AppData) -> C:\BerichtsheftGenerator\data
             if (BackupService.ApplyPendingRestore(cfg) is { } kept)
                 MessageBox.Show($"Die Sicherung wurde wiederhergestellt.\n\nDie bisherigen Daten liegen noch hier:\n{kept}", Ui.Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
             host = new AppHost(cfg);

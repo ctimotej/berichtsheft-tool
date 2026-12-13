@@ -21,6 +21,8 @@ internal static class Ui
             return _appIcon;
         }
     }
+    /// <summary>Set at start from the configuration; shown in error messages.</summary>
+    public static string LogsDir { get; set; } = @"C:\BerichtsheftGenerator\data\logs";
     public const string Copyright = "© 2026 Tim Kraemer";
 
     public static readonly string[] DayTypeKeys = { "work", "school", "vacation", "holiday", "sick", "free" };
@@ -39,7 +41,7 @@ internal static class Ui
     // ------------------------------------------------------------ errors
     public static void ShowError(Exception exc)
     {
-        var msg = exc is AppError ? exc.Message : "Ein unerwarteter Fehler ist aufgetreten:\n\n" + exc.Message + "\n\nDetails stehen in data\\logs\\app.log.";
+        var msg = exc is AppError ? exc.Message : "Ein unerwarteter Fehler ist aufgetreten:\n\n" + exc.Message + "\n\nDetails stehen in " + Path.Combine(LogsDir, "app.log") + ".";
         MessageBox.Show(msg, Title, MessageBoxButtons.OK, exc is AppError ? MessageBoxIcon.Warning : MessageBoxIcon.Error);
     }
 

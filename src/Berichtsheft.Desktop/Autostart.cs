@@ -5,8 +5,8 @@ namespace Berichtsheft.Desktop;
 /// <summary>"Start with Windows": a value in HKCU\...\Run (no admin rights needed) that starts the program hidden in the tray.</summary>
 internal static class Autostart
 {
-    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "Berichtsheft Generator";
+    public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    public const string ValueName = "Berichtsheft Generator";
 
     public static void Apply(bool enabled)
     {
