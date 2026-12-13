@@ -98,6 +98,11 @@ From source: `dotnet run --project src/Berichtsheft.Desktop` (Windows), or `tool
 
 ## First steps
 
+On the first start the **Einrichtungsassistent** asks for name, profession, training start, federal state, the current
+Abteilung (its Themen preselected, optionally entered in the Planung), working hours and optionally the signature, then
+offers to create the first Bericht. *Später* skips it (it comes back until a name is set); *Hilfe > Einrichtungsassistent…*
+runs it again.
+
 1. Start the program. On the first start the **Einstellungen** open: name, company, profession, start and end of
    training (report number, training year, missing weeks), hours, federal state (holidays), default signature.
 2. **Extras > Themen und Textbausteine:** adjust the example data (see `seed/example_snippets.json`) or import

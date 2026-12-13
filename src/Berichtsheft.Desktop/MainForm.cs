@@ -72,10 +72,15 @@ internal sealed class MainForm : Form
         return view;
     }
 
-    private ToolStripMenuItem HelpMenu() => Menu("&Hilfe", Item("&Info", Keys.None, (_, _) =>
+    private ToolStripMenuItem HelpMenu()
+    {
+        var setup = Item("&Einrichtungsassistent…", Keys.None, (_, _) => RunSetup());
+        setup.Visible = !_trainer; // asks the Azubi's details
+        return Menu("&Hilfe", setup, Item("&Info", Keys.None, (_, _) =>
         Ui.Info($"{Ui.Title} {Program.Version}\n{Ui.Copyright}\n\n" +
                 (_trainer ? "Ausbilder-Modus: unterschreibt fertige Berichtshefte (PDF/Word) per Drag & Drop.\n"
                           : "Erstellt Ausbildungsnachweise aus deiner Word-Vorlage.\n") + $"Daten: {_host.Config.DataDir}")));
+    }
 
     private void SetMode(bool trainer)
     {
@@ -205,14 +210,13 @@ internal sealed class MainForm : Form
         bool needsSetup;
         using (var s = _host.Open()) needsSetup = s.Settings.Get().TraineeName.Trim().Length == 0;
         ApplyMode();
+        Reload();
+        ApplyTray();
         if (needsSetup)
         {
             ShowMain();
-            Ui.Info("Willkommen! Bitte zuerst deinen Namen, den Ausbildungsbeginn und die Vorlage-Angaben eintragen.");
-            Show(new SettingsForm(_host));
+            BeginInvoke(RunSetup); // after the window is on screen
         }
-        Reload();
-        ApplyTray();
     }
 
     private void Show(Form f)
@@ -220,6 +224,21 @@ internal sealed class MainForm : Form
         using (f) f.ShowDialog(this);
         Reload();
         if (f is SettingsForm) { ApplyTray(); ApplyMode(); }
+    }
+
+    /// <summary>The Einrichtungsassistent: on the first start (no name yet) and via Hilfe.</summary>
+    private void RunSetup()
+    {
+        bool createFirst;
+        using (var w = new SetupWizard(_host))
+        {
+            w.ShowDialog(this);
+            createFirst = w.CreateFirstReport;
+        }
+        ApplyTray();
+        ApplyMode();
+        Reload();
+        if (createFirst) NewReport();
     }
 
     private void Quit() { _exiting = true; Close(); }
