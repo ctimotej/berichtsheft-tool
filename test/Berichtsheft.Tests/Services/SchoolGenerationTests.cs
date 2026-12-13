@@ -24,13 +24,14 @@ public class SchoolGenerationTests
 
     private static ReportOut SchoolWeek(AppHost.Session s, DateOnly monday, List<int>? subjects = null)
     {
-        var unit = s.Units.SchoolUnitId()!.Value;
-        var (r, _) = s.Reports.Generate(new GenerateRequest { StartDate = monday, UnitId = unit, Seed = 3, SchoolDepartmentIds = subjects });
+        var req = new GenerateRequest { StartDate = monday, Seed = 3, SchoolDepartmentIds = subjects };
+        for (var i = 0; i < 5; i++) req.DayTypes[monday.AddDays(i)] = "school"; // Berufsschule is a day type, not an Abteilung
+        var (r, _) = s.Reports.Generate(req);
         return s.Reports.ToOut(r);
     }
 
     [Fact]
-    public void AllLernfelderAndTheAbteilungBerufsschuleAreSeeded()
+    public void AllLernfelderAreSeeded_andNoAbteilungBerufsschule()
     {
         using var t = new TestHost();
         using var s = t.Host.Open();
@@ -39,8 +40,7 @@ public class SchoolGenerationTests
             .Concat(new[] { 10, 11, 12 }.SelectMany(n => "abcd".Select(c => $"LF{n}{c}"))).ToList();
         Assert.Equal(expected, codes); // in curriculum order: LF2 before LF10
         Assert.All(s.Catalog.ListDepartments(kind: "school"), d => Assert.True(d.ActiveSnippetCount >= 14));
-        var school = Assert.Single(s.Units.List(), u => u.IsSchool);
-        Assert.Equal("Berufsschule", school.Name);
+        Assert.DoesNotContain(s.Units.List(), u => u.Name == "Berufsschule");
     }
 
     [Theory]
@@ -94,7 +94,7 @@ public class SchoolGenerationTests
     }
 
     [Fact]
-    public void WeekInfoPreselectsYearLernfelderAndTheSchoolAbteilungForSchoolBlocks()
+    public void WeekInfoPreselectsYearLernfelderForSchoolBlocks()
     {
         using var t = new TestHost();
         using var s = t.Host.Open();
@@ -103,11 +103,11 @@ public class SchoolGenerationTests
         var info = s.Reports.WeekInfo(new DateOnly(2028, 10, 4));
         Assert.Equal(new[] { byCode["LF10a"], byCode["LF11a"], byCode["LF12a"] }, info.SchoolDepartmentIds.ToArray());
 
-        // a Berufsschule block without Lernfelder: whole week school, Abteilung Berufsschule suggested
+        // a Berufsschule block without Lernfelder: whole week school, no Abteilung
         s.Plan.Create(new PlanPeriodIn { Kind = "school", StartDate = new DateOnly(2026, 10, 5), EndDate = new DateOnly(2026, 10, 16) });
         var block = s.Reports.WeekInfo(new DateOnly(2026, 10, 7));
         Assert.All(block.DayTypes.Values, v => Assert.Equal("school", v));
-        Assert.Equal(s.Units.SchoolUnitId(), block.PlanUnitId);
+        Assert.Null(block.PlanUnitId);
         Assert.Equal(Enumerable.Range(1, 5).Select(i => byCode[$"LF{i}"]), block.SchoolDepartmentIds);
 
         // generated from the plan alone (no Abteilung, no Themen): topics of year 1
@@ -118,12 +118,24 @@ public class SchoolGenerationTests
     }
 
     [Fact]
-    public void RotationToTheSchoolAbteilungMakesSchoolDaysAndBulkCreatesThem()
+    public void OldAbteilungBerufsschuleBecomesSchoolBlocks_andBulkCreatesSchoolWeeks()
     {
         using var t = new TestHost();
         using var s = t.Host.Open();
         Setup(s);
-        s.Plan.Create(new PlanPeriodIn { Kind = "rotation", StartDate = new DateOnly(2027, 1, 4), EndDate = new DateOnly(2027, 1, 15), UnitId = s.Units.SchoolUnitId() });
+        // a database of an older version: Abteilung "Berufsschule" with an Einsatz in the plan
+        var old = new Berichtsheft.Core.Data.UnitEntity { Name = "Berufsschule", IsSchool = true };
+        s.Db.Units.Add(old);
+        s.Db.SaveChanges();
+        s.Db.PlanPeriods.Add(new Berichtsheft.Core.Data.PlanPeriodEntity { Kind = "rotation", StartDate = new DateOnly(2027, 1, 4), EndDate = new DateOnly(2027, 1, 15), UnitId = old.Id, DepartmentIds = new() { 1 } });
+        s.Db.SaveChanges();
+        s.Settings.SetFlag("seed:no_school_unit_v1", false);
+        Berichtsheft.Core.Data.Seeder.SeedIfNeeded(s.Db, s.Ctx);
+
+        Assert.DoesNotContain(s.Db.Units, u => u.IsSchool);
+        var block = Assert.Single(s.Plan.List());
+        Assert.Equal(("school", (int?)null), (block.Kind, block.UnitId));
+        Assert.Empty(block.DepartmentIds); // Lernfelder by date
         var res = s.Reports.Bulk(new BulkRequest { StartDate = new DateOnly(2027, 1, 4), EndDate = new DateOnly(2027, 1, 15), Seed = 2 }, dryRun: false);
         Assert.Equal(2, res.Created);
         Assert.All(res.Weeks, w => Assert.Equal(5, w.SchoolDays));
@@ -141,7 +153,7 @@ public class SchoolGenerationTests
         using var t = new TestHost();
         using var s = t.Host.Open();
         Setup(s);
-        var unit = s.Units.List().First(u => !u.IsSchool);
+        var unit = s.Units.List().First();
         var monday = new DateOnly(2026, 11, 2);
         var (r, _) = s.Reports.Generate(new GenerateRequest
         {
@@ -321,5 +333,20 @@ public class DatabaseGuardTests
             using (var again = new AppHost(cfg)) Assert.Null(again.StartupNotice); // our own database is kept
         }
         finally { SqliteConnection.ClearAllPools(); Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void SchoolSubjectsBetween_collectsTheLernfelderOfEveryWeekInTheRange()
+    {
+        using var t = new TestHost();
+        using var s = t.Host.Open();
+        s.Settings.Update(new AppSettings { TraineeName = "Max", TrainingStartDate = new DateOnly(2026, 8, 1), Profession = "Fachinformatiker für Systemintegration", SchoolSubjectsByDate = true });
+        var code = s.Catalog.ListDepartments(kind: "school").ToDictionary(d => d.Id, d => d.Code);
+        var firstWeek = s.Reports.SchoolSubjectsBetween(new DateOnly(2026, 8, 3), new DateOnly(2026, 8, 7)).Select(i => code[i]).ToList();
+        Assert.Equal(new[] { "LF1" }, firstWeek);
+        var autumn = s.Reports.SchoolSubjectsBetween(new DateOnly(2026, 8, 3), new DateOnly(2026, 10, 30)).Select(i => code[i]).ToList();
+        Assert.Contains("LF1", autumn);
+        Assert.Contains("LF2", autumn);
+        Assert.DoesNotContain("LF6", autumn);
     }
 }

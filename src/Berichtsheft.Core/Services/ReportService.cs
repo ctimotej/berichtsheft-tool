@@ -107,9 +107,6 @@ public sealed class ReportService
             dayTypes[d] = holidays.ContainsKey(d) ? "holiday" : planTypes.GetValueOrDefault(d, "work");
         }
         var lernfelder = DefaultSchoolSubjects(null, planLernfelder, monday, cfg).Ids;
-        // a week of school days only belongs to the Abteilung "Berufsschule"
-        if (planUnit == null && planTopics.Count == 0 && dayTypes.Values.Any(t => t == "school") && dayTypes.Values.All(t => t is "school" or "holiday" or "vacation"))
-            planUnit = Units.SchoolUnitId();
         var number = ComputeReportNumber(cfg.TrainingStartDate, monday);
         return new WeekInfo
         {
@@ -163,8 +160,24 @@ public sealed class ReportService
         if (year >= 3 && spec == null && list.Any(d => Curriculum.Parse(d)?.Variant != null))
             hint = "Für das 3. Ausbildungsjahr bitte in den Einstellungen den Beruf (Fachrichtung) wählen – sonst werden die Lernfelder 10–12 aller Fachrichtungen gemischt.";
         if (list.Count == 0)
-            return (subjects.Select(d => d.Id).ToList(), $"Für das {Math.Min(year, 3)}. Ausbildungsjahr sind keine Lernfelder angelegt – es wurden alle Fächer verwendet.");
+            return (subjects.Select(d => d.Id).ToList(), $"Für das {Math.Min(year, 3)}. Ausbildungsjahr sind keine Lernfelder angelegt – es wurden alle Lernfelder verwendet.");
         return (list.Select(d => d.Id).ToList(), hint);
+    }
+
+    /// <summary>All Lernfelder taught between the two dates (per week, see <see cref="SchoolSubjectsFor"/>): the
+    /// preselection of a Berufsschule block in the plan.</summary>
+    public List<int> SchoolSubjectsBetween(DateOnly start, DateOnly end, AppSettings? cfg = null)
+    {
+        cfg ??= SettingsSvc.Get();
+        if (end < start) (start, end) = (end, start);
+        var ids = new List<int>();
+        for (var d = start; ; d = d.AddDays(7))
+        {
+            if (d > end) d = end;
+            foreach (var id in SchoolSubjectsFor(d, cfg).Ids) if (!ids.Contains(id)) ids.Add(id);
+            if (d == end) break;
+        }
+        return ids;
     }
 
     /// <summary>Subjects for the school days of a report: request &gt; school block in the plan &gt; Ausbildungsjahr.</summary>
@@ -199,8 +212,7 @@ public sealed class ReportService
         if (dates.Count == 0) throw new InvalidInputError("Der gewählte Zeitraum enthält keine Arbeitstage.");
         var holidays = Holidays.HolidaysBetween(start, end, cfg.FederalState);
         var (planTypes, planLernfelder) = Plan.DayPlan(start, end);
-        // Abteilung "Berufsschule": days without an explicit type are school days (holidays and vacation stay)
-        var defaultType = Units.IsSchool(req.UnitId) ? "school" : "work";
+        const string defaultType = "work"; // Berufsschule is a day type (or a school block in the plan), never an Abteilung
         var dayTypes = dates.ToDictionary(d => d, d =>
             req.DayTypes.TryGetValue(d, out var t) && t.Length > 0 ? t
             : holidays.ContainsKey(d) ? "holiday"
@@ -275,9 +287,13 @@ public sealed class ReportService
             else if (t == "school" && schoolEntries.TryGetValue(d, out var se) && se.Count > 0) list = se;
             else
             {
-                var label = t == "holiday" ? holidays.GetValueOrDefault(d, Scheduling.DayTypes[t]) : Scheduling.DayTypes[t];
-                double? hours = t == "school" && req.FillHours ? cfg.SchoolHoursPerDay : null;
-                list = new() { new ReportEntry { Text = label, Hours = hours is > 0 ? hours : null } };
+                if (Scheduling.IsAbsence(t)) list = new() { Scheduling.AbsenceEntry(t, cfg.HoursPerDay) };
+                else
+                {
+                    var label = t == "holiday" ? holidays.GetValueOrDefault(d, Scheduling.DayTypes[t]) : Scheduling.DayTypes[t];
+                    double? hours = t == "school" && req.FillHours ? cfg.SchoolHoursPerDay : null;
+                    list = new() { new ReportEntry { Text = label, Hours = hours is > 0 ? hours : null } };
+                }
             }
             days.Add(new ReportDay { Date = d, Type = t, Entries = list, SubjectIds = daySubjects.GetValueOrDefault(d) ?? new() });
         }
@@ -311,7 +327,7 @@ public sealed class ReportService
         catch (NotEnoughSnippetsError)
         {
             if (!pool.Values.Any(v => v.Count > 0))
-                return (new(), new() { "Für die gewählten Fächer sind keine Themen hinterlegt – Schultage enthalten nur „Berufsschule“." });
+                return (new(), new() { "Für die gewählten Lernfelder sind keine Textbausteine hinterlegt – Schultage enthalten nur „Berufsschule“." });
             result = Ctx.Generator.Generate(pool, total, new GenerationOptions { AvoidDuplicates = false, EvenDistribution = true, AvoidSnippetIds = recent, Seed = seed });
             warnings.Add("Zu wenige Themen für die Schultage – einige Themen kommen mehrfach vor.");
         }
@@ -327,17 +343,17 @@ public sealed class ReportService
         return (outp, warnings);
     }
 
-    /// <summary>New topics for one school day from the chosen subjects (editor: 'Fächer wählen').</summary>
+    /// <summary>New topics for one school day from the chosen subjects (editor: 'Lernfelder…').</summary>
     public List<ReportEntry> SchoolDayEntries(int reportId, SchoolDayRequest req)
     {
         var r = Get(reportId);
         if (!(r.StartDate <= req.Date && req.Date <= r.EndDate)) throw new InvalidInputError("Der Tag liegt außerhalb des Berichtszeitraums.");
         var deps = Catalog.ListDepartments(kind: "school").ToDictionary(d => d.Id);
-        if (req.SubjectIds.Any(i => !deps.ContainsKey(i))) throw new InvalidInputError("Mindestens ein gewähltes Fach existiert nicht (mehr).");
+        if (req.SubjectIds.Any(i => !deps.ContainsKey(i))) throw new InvalidInputError("Mindestens ein gewähltes Lernfeld existiert nicht (mehr).");
         var cfg = SettingsSvc.Get();
         var fill = Opt(r, "fill_hours", cfg.FillHours);
         var (outp, _) = SchoolEntries(new() { req.Date }, req.SubjectIds, cfg, new(), null, fill, req.ExcludeSnippetIds.ToHashSet(), req.Count);
-        if (outp.Count == 0) throw new InvalidInputError("Für die gewählten Fächer sind keine Themen hinterlegt.");
+        if (outp.Count == 0) throw new InvalidInputError("Für die gewählten Lernfelder sind keine Textbausteine hinterlegt.");
         return outp[req.Date];
     }
 
@@ -362,7 +378,7 @@ public sealed class ReportService
         var unitName = Units.NameOf(req.UnitId);
         if (req.UnitId is > 0 && unitName.Length == 0) throw new InvalidInputError("Die ausgewählte Abteilung existiert nicht (mehr).");
         if (unitName.Length == 0 && days.Any(d => d.Type == "school") && days.All(d => d.Type is "school" or "holiday" or "vacation"))
-            unitName = UnitService.SchoolUnitName; // a pure school week
+            unitName = UnitService.SchoolWeekLabel; // header text of a pure school week
         var iso = Iso(start);
         var options = JsonSerializer.SerializeToElement(new Dictionary<string, object?>
         {
@@ -415,8 +431,12 @@ public sealed class ReportService
             Check.OneOf("day_type", type, Kinds.DayTypes);
             var entries = (src?.Entries ?? new()).Where(e => e.Text.Trim().Length > 0)
                 .Select(e => new ReportEntry { Text = Kinds.Ws(e.Text), Hours = e.Hours is > 0 ? e.Hours : null }).ToList();
-            if (entries.Count == 0 && type != "work" && type != "free")
+            if (entries.Count == 0 && Scheduling.IsAbsence(type))
+                entries.Add(Scheduling.AbsenceEntry(type, cfg.HoursPerDay));
+            else if (entries.Count == 0 && type != "work" && type != "free")
                 entries.Add(new ReportEntry { Text = Scheduling.DayTypes[type] });
+            else if (Scheduling.IsAbsence(type) && entries.Count == 1 && entries[0].Hours == null && cfg.HoursPerDay > 0)
+                entries[0].Hours = cfg.HoursPerDay; // "Urlaub" typed without hours: still a full day
             var total = type == "school" ? cfg.SchoolHoursPerDay : cfg.HoursPerDay;
             if (cfg.FillHours && entries.Count > 0 && type is "work" or "school" && entries.All(e => e.Hours == null))
             {
@@ -764,7 +784,7 @@ public sealed class ReportService
             else if (workdays == 0 && !types.Values.Any(t => t == "school")) action = "no_workdays";
             else action = "create";
             var unitName = Units.NameOf(unitId);
-            if (unitName.Length == 0 && workdays == 0 && types.Values.Any(t => t == "school")) unitName = UnitService.SchoolUnitName;
+            if (unitName.Length == 0 && workdays == 0 && types.Values.Any(t => t == "school")) unitName = UnitService.SchoolWeekLabel;
             var week = new BulkWeek
             {
                 StartDate = monday, EndDate = friday, CalendarWeek = info.CalendarWeek, Year = info.Year, ReportNumber = info.ReportNumber,

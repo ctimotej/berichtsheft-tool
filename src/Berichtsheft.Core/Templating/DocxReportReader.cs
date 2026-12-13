@@ -30,18 +30,26 @@ public static class DocxReportReader
         using (doc)
         {
             var body = doc.MainDocumentPart?.Document?.Body ?? throw new TemplateError("Die Datei enthält kein Word-Dokument.");
-            var week = ImportWeek.Blank();
-            week.Source = sourceName;
-            var rows = body.Descendants<TableRow>().ToList();
-            ReadHeader(rows, week);
-            ReadDays(rows, week);
+            var rows = body.Descendants<TableRow>().Select(r => r.Elements<TableCell>().Select(CellText).ToList()).ToList();
+            var week = FromRows(rows, sourceName);
             ReadRemarks(body, week);
-            if (week.StartDate == null) week.Warnings.Add("Das Datum der Woche wurde nicht erkannt.");
-            else if (week.StartDate.Value.DayOfWeek != DayOfWeek.Monday && week.StartDate.Value.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-                week.Warnings.Add("Das Datum liegt auf einem Wochenende – bitte prüfen.");
-            if (week.EntryCount == 0) week.Warnings.Add("Es wurden keine Einträge gefunden.");
             return week;
         }
+    }
+
+    /// <summary>The form as rows of cell texts (from a Word table or rebuilt from a PDF, see <see cref="PdfReportReader"/>):
+    /// header fields, then per weekday its lines with text and hours.</summary>
+    internal static ImportWeek FromRows(List<List<string>> rows, string sourceName)
+    {
+        var week = ImportWeek.Blank();
+        week.Source = sourceName;
+        ReadHeader(rows, week);
+        ReadDays(rows, week);
+        if (week.StartDate == null) week.Warnings.Add("Das Datum der Woche wurde nicht erkannt.");
+        else if (week.StartDate.Value.DayOfWeek != DayOfWeek.Monday && week.StartDate.Value.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+            week.Warnings.Add("Das Datum liegt auf einem Wochenende – bitte prüfen.");
+        if (week.EntryCount == 0) week.Warnings.Add("Es wurden keine Einträge gefunden.");
+        return week;
     }
 
     /// <summary>"2,5", "2.5", "3 h", "3 Std.", "1:30" → hours; null for empty or other text.</summary>
@@ -70,7 +78,7 @@ public static class DocxReportReader
         catch (ArgumentOutOfRangeException) { return null; }
     }
 
-    private static void ReadHeader(List<TableRow> rows, ImportWeek week)
+    private static void ReadHeader(List<List<string>> rows, ImportWeek week)
     {
         var labels = new (string Key, Regex Rx)[]
         {
@@ -83,18 +91,18 @@ public static class DocxReportReader
         DateOnly? start = null, end = null;
         foreach (var row in rows.Take(12))
         {
-            var cells = row.Elements<TableCell>().ToList();
+            var cells = row;
             for (var i = 0; i < cells.Count; i++)
             {
-                var text = CellText(cells[i]);
+                var text = cells[i];
                 if (text.Length == 0) continue;
                 foreach (var (key, rx) in labels)
                 {
                     var m = rx.Match(text);
                     if (!m.Success) continue;
                     var value = text[(m.Index + m.Length)..].Trim(' ', ':', '\n');
-                    if (value.Length == 0 && i + 1 < cells.Count && !labels.Any(l => l.Rx.IsMatch(CellText(cells[i + 1]))))
-                        value = CellText(cells[i + 1]);
+                    if (value.Length == 0 && i + 1 < cells.Count && !labels.Any(l => l.Rx.IsMatch(cells[i + 1])))
+                        value = cells[i + 1];
                     switch (key)
                     {
                         case "nr" when week.ReportNumber.Length == 0: week.ReportNumber = value; break;
@@ -108,24 +116,27 @@ public static class DocxReportReader
         }
         week.StartDate = start ?? end;
         if (week.StartDate == null) // last resort: the first date anywhere in the header rows
-            week.StartDate = rows.Take(6).Select(r => ParseDate(string.Join(" ", r.Elements<TableCell>().Select(CellText)))).FirstOrDefault(d => d != null);
+            week.StartDate = rows.Take(6).Select(r => ParseDate(string.Join(" ", r))).FirstOrDefault(d => d != null);
     }
 
-    private static void ReadDays(List<TableRow> rows, ImportWeek week)
+    private static readonly Regex DayDateRx = new(@"^\d{1,2}\.\d{1,2}\.?(\d{2,4})?$", RegexOptions.Compiled);
+
+    private static void ReadDays(List<List<string>> rows, ImportWeek week)
     {
         var lines = Enumerable.Range(0, 5).Select(_ => new List<(string Text, string Hours)>()).ToArray();
         var day = -1;
         foreach (var row in rows)
         {
-            var cells = row.Elements<TableCell>().ToList();
+            var cells = row;
             if (cells.Count < 2) continue;
-            var first = CellText(cells[0]).ToLowerInvariant().TrimEnd(':', '.');
+            var first = cells[0].ToLowerInvariant().TrimEnd(':', '.');
             var idx = Array.FindIndex(WeekdayNames, n => first == n || first.StartsWith(n));
             if (idx >= 0) day = idx;
-            else if (first.Length > 0 || row.InnerText.Contains("Unterschrift", StringComparison.OrdinalIgnoreCase)) { if (day >= 0 && first.Length > 0) day = -1; continue; }
+            else if (day >= 0 && DayDateRx.IsMatch(first)) { } // the date under the weekday (PDF: its own line)
+            else if (first.Length > 0 || string.Join(" ", cells).Contains("Unterschrift", StringComparison.OrdinalIgnoreCase)) { if (day >= 0 && first.Length > 0) day = -1; continue; }
             if (day < 0) continue;
-            var text = CellText(cells[1]).Replace('\n', ' ').Trim();
-            var hours = cells.Count >= 3 ? CellText(cells[^1]) : "";
+            var text = cells[1].Replace('\n', ' ').Trim();
+            var hours = cells.Count >= 3 ? cells[^1] : "";
             if (text.Length > 0 || hours.Length > 0) lines[day].Add((text, hours));
         }
 

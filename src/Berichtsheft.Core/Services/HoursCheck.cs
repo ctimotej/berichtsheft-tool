@@ -5,15 +5,17 @@ namespace Berichtsheft.Core.Services;
 
 public sealed record HoursIssue(int DayIndex, DateOnly Date, double Actual, double Expected, string Message);
 
-/// <summary>Days whose hours do not add up to the working hours from the settings (work and school days).</summary>
+/// <summary>Days whose hours do not add up to the working hours from the settings (work, school, vacation and sick days).</summary>
 public static class HoursCheck
 {
     private static readonly string[] Weekdays = { "So", "Mo", "Di", "Mi", "Do", "Fr", "Sa" };
 
+    /// <summary>Hours a day of this type must add up to: work, vacation and sick days count as a full working day.</summary>
     public static double? Expected(string type, AppSettings cfg) => type switch
     {
         "work" => cfg.HoursPerDay,
         "school" => cfg.SchoolHoursPerDay,
+        _ when Scheduling.IsAbsence(type) => cfg.HoursPerDay,
         _ => null,
     };
 

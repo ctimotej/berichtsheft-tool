@@ -23,7 +23,7 @@ internal sealed class CoverageForm : Form
         _grid.Columns.Add(Ui.Col("Nr.", 10));
         _grid.Columns.Add(Ui.Col("Status", 30));
         _grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) Create(); };
-        var create = Ui.Button("Bericht erstellen…", (_, _) => Create(), 130);
+        var create = Ui.Primary(Ui.Button("Neuer Bericht…", (_, _) => Create(), 130));
         var bar = Ui.ButtonBar(DockStyle.Bottom, create, Ui.CancelButton(this, "Schließen"));
         bar.Controls.Add(_onlyOpen);
         _onlyOpen.CheckedChanged += (_, _) => Fill();
@@ -48,14 +48,14 @@ internal sealed class CoverageForm : Form
         {
             var i = _grid.Rows.Add(w.Year, w.CalendarWeek, $"{Ui.Date(w.StartDate)} – {Ui.Date(w.EndDate)}", w.ReportNumber, Ui.StatusName(w.Status) + (w.Overdue ? " – überfällig" : ""));
             _grid.Rows[i].Tag = w;
-            if (w.Status == "missing" || w.Overdue) _grid.Rows[i].DefaultCellStyle.ForeColor = Color.Firebrick;
+            if (w.Status == "missing" || w.Overdue) _grid.Rows[i].DefaultCellStyle.ForeColor = Theme.Error;
         }
     }
 
     private void Create()
     {
         if (_grid.CurrentRow?.Tag is not Berichtsheft.Core.Dtos.CoverageWeek w) return;
-        if (w.ReportId != null) { Ui.Info("Für diese Woche gibt es bereits einen Bericht. Er ist im Hauptfenster in der Liste."); return; }
+        if (w.ReportId != null) { Ui.Info("Für diese Woche gibt es schon einen Bericht. Er steht im Hauptfenster in der Liste."); return; }
         CreateWeek = w.StartDate;
         DialogResult = DialogResult.OK;
     }

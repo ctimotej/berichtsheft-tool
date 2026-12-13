@@ -1,4 +1,5 @@
 using System.Globalization;
+using Berichtsheft.Core.Models;
 
 namespace Berichtsheft.Core.Generation;
 
@@ -11,6 +12,13 @@ public static class Scheduling
         ["work"] = "Betrieb", ["school"] = "Berufsschule", ["vacation"] = "Urlaub",
         ["holiday"] = "Feiertag", ["sick"] = "Krank", ["free"] = "Frei",
     };
+
+    /// <summary>Urlaub and Krank: one line with the day type, counted as a full working day.</summary>
+    public static bool IsAbsence(string type) => type is "vacation" or "sick";
+
+    /// <summary>The single line of a vacation or sick day: "Urlaub" / "Krank" with the hours of a working day.</summary>
+    public static ReportEntry AbsenceEntry(string type, double hoursPerDay) =>
+        new() { Text = DayTypes[type], Hours = hoursPerDay > 0 ? hoursPerDay : null };
 
     /// <summary>Monday and Friday of the ISO week of <paramref name="day"/>.</summary>
     public static (DateOnly Monday, DateOnly Friday) WeekBounds(DateOnly day)

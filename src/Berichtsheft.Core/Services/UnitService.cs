@@ -7,7 +7,9 @@ namespace Berichtsheft.Core.Services;
 /// <summary>Abteilungen (organisational units printed in the report header).</summary>
 public sealed class UnitService
 {
-    public const string SchoolUnitName = "Berufsschule";
+    /// <summary>Header text of a week with only school days. Berufsschule is not an Abteilung: it is a day type and a
+    /// kind of plan period ("Berufsschule" block).</summary>
+    public const string SchoolWeekLabel = "Berufsschule";
     private readonly BerichtsheftDbContext _db;
 
     public UnitService(BerichtsheftDbContext db) => _db = db;
@@ -17,9 +19,9 @@ public sealed class UnitService
         var names = _db.Departments.AsNoTracking().Where(d => d.Kind == "topic").ToDictionary(d => d.Id, d => d.Name);
         var q = _db.Units.AsNoTracking().AsEnumerable();
         if (onlyActive) q = q.Where(u => u.Active);
-        return q.OrderBy(u => u.IsSchool ? 1 : 0).ThenBy(u => u.SortOrder).ThenBy(u => u.Name, StringComparer.OrdinalIgnoreCase).Select(u => new UnitOut
+        return q.Where(u => !u.IsSchool).OrderBy(u => u.SortOrder).ThenBy(u => u.Name, StringComparer.OrdinalIgnoreCase).Select(u => new UnitOut
         {
-            Id = u.Id, Name = u.Name, Description = u.Description, Active = u.Active, SortOrder = u.SortOrder, IsSchool = u.IsSchool,
+            Id = u.Id, Name = u.Name, Description = u.Description, Active = u.Active, SortOrder = u.SortOrder,
             TopicIds = u.TopicIds.Where(names.ContainsKey).ToList(),
             TopicNames = u.TopicIds.Where(names.ContainsKey).Select(i => names[i]).ToList(),
         }).ToList();
@@ -27,13 +29,6 @@ public sealed class UnitService
 
     public string NameOf(int? unitId) =>
         unitId is { } id && _db.Units.AsNoTracking().FirstOrDefault(u => u.Id == id) is { } u ? u.Name : "";
-
-    public bool IsSchool(int? unitId) =>
-        unitId is { } id && _db.Units.AsNoTracking().Any(u => u.Id == id && u.IsSchool);
-
-    /// <summary>The Abteilung "Berufsschule" (null if it was deleted).</summary>
-    public int? SchoolUnitId() =>
-        _db.Units.AsNoTracking().Where(u => u.IsSchool && u.Active).OrderBy(u => u.Id).Select(u => (int?)u.Id).FirstOrDefault();
 
     /// <summary>The default Themen of an Abteilung that still exist and are active.</summary>
     public List<int> DefaultTopics(int? unitId)
@@ -56,7 +51,7 @@ public sealed class UnitService
     public UnitOut Create(UnitIn data)
     {
         Check(data, null);
-        var u = new UnitEntity { Name = data.Name, Description = data.Description.Trim(), Active = data.Active, SortOrder = data.SortOrder, TopicIds = data.TopicIds.Distinct().ToList(), IsSchool = data.IsSchool };
+        var u = new UnitEntity { Name = data.Name, Description = data.Description.Trim(), Active = data.Active, SortOrder = data.SortOrder, TopicIds = data.TopicIds.Distinct().ToList() };
         _db.Units.Add(u);
         _db.SaveChanges();
         return List().First(x => x.Id == u.Id);
@@ -67,7 +62,7 @@ public sealed class UnitService
         var u = _db.Units.Find(id) ?? throw new NotFoundError("Die Abteilung wurde nicht gefunden.");
         Check(data, id);
         u.Name = data.Name; u.Description = data.Description.Trim(); u.Active = data.Active; u.SortOrder = data.SortOrder;
-        u.TopicIds = data.TopicIds.Distinct().ToList(); u.IsSchool = data.IsSchool;
+        u.TopicIds = data.TopicIds.Distinct().ToList();
         _db.SaveChanges();
         return List().First(x => x.Id == id);
     }

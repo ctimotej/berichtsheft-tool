@@ -5,6 +5,8 @@ namespace Berichtsheft.Core.Config;
 public sealed class AppConfig
 {
     public string DataDir { get; set; } = "data";
+    /// <summary>True when the data folder was chosen by the program (not BH_DATA_DIR / a test folder).</summary>
+    public bool DefaultDataDir { get; set; }
     public string LogLevel { get; set; } = "Information";
     /// <summary>Folder with seed files that replace the embedded ones (development).</summary>
     public string SeedDir { get; set; } = "";
@@ -21,7 +23,8 @@ public sealed class AppConfig
     public string ReportsDir => Path.Combine(DataDir, "reports");
     public string TemplatesDir => Path.Combine(DataDir, "templates");
 
-    /// <param name="baseDir">Folder the data folder is placed in (default: next to the program).</param>
+    /// <param name="baseDir">Folder the data folder is placed in (default: C:\BerichtsheftGenerator on Windows, see
+    /// <see cref="DataLocation"/>; next to the program if that cannot be written).</param>
     /// <param name="overrides">Values that win over the environment (keys like "DATA_DIR").</param>
     public static AppConfig Load(string? baseDir = null, IDictionary<string, string?>? overrides = null)
     {
@@ -34,8 +37,11 @@ public sealed class AppConfig
 
         var cfg = new AppConfig();
         var dataDir = Get("DATA_DIR");
+        if (dataDir == null && baseDir == null && OperatingSystem.IsWindows() && CanWrite(DataLocation.Root))
+            dataDir = DataLocation.DataDir; // the one fixed place: C:\BerichtsheftGenerator\data
         if (dataDir == null)
         {
+            // C:\BerichtsheftGenerator not writable (locked-down PC) or not Windows: as before, next to the program
             var root = baseDir ?? AppContext.BaseDirectory;
             dataDir = Path.Combine(root, "data");
             // next to the program is the documented place; if that folder is not writable (e.g. "Program Files")
@@ -43,6 +49,7 @@ public sealed class AppConfig
             if (baseDir == null && !CanWrite(root) && !Directory.Exists(dataDir))
                 dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Berichtsheft", "data");
         }
+        cfg.DefaultDataDir = Get("DATA_DIR") == null && baseDir == null;
         cfg.DataDir = Path.GetFullPath(dataDir);
         cfg.LogLevel = Get("LOG_LEVEL") ?? cfg.LogLevel;
         cfg.SeedDir = Get("SEED_DIR") ?? "";

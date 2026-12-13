@@ -33,7 +33,7 @@ public sealed class PlanService
         if (data.Kind != "vacation")
         {
             var valid = _db.Departments.Where(d => d.Kind == kind).Select(d => d.Id).ToHashSet();
-            if (data.DepartmentIds.Any(i => !valid.Contains(i))) throw new InvalidInputError("Mindestens ein gewähltes Thema bzw. Fach existiert nicht (mehr).");
+            if (data.DepartmentIds.Any(i => !valid.Contains(i))) throw new InvalidInputError("Mindestens ein gewähltes Thema bzw. Lernfeld existiert nicht (mehr).");
         }
         var clash = _db.PlanPeriods.AsNoTracking()
             .Where(p => p.Kind == data.Kind && p.Id != exceptId && p.StartDate <= data.EndDate && p.EndDate >= data.StartDate)
@@ -72,19 +72,17 @@ public sealed class PlanService
     private List<PlanPeriodEntity> Overlapping(DateOnly start, DateOnly end) =>
         _db.PlanPeriods.AsNoTracking().Where(p => p.StartDate <= end && p.EndDate >= start).AsEnumerable().OrderBy(p => p.StartDate).ToList();
 
-    /// <summary>Day types from the plan (vacation &gt; school block &gt; rotation to the Abteilung "Berufsschule") and the
+    /// <summary>Day types from the plan (vacation &gt; school block) and the
     /// Lernfelder of the school blocks in the range.</summary>
     public (Dictionary<DateOnly, string> Types, List<int> Lernfelder) DayPlan(DateOnly start, DateOnly end)
     {
         var periods = Overlapping(start, end);
-        var schoolUnits = _db.Units.AsNoTracking().Where(u => u.IsSchool).Select(u => u.Id).ToHashSet();
         var types = new Dictionary<DateOnly, string>();
         for (var d = start; d <= end; d = d.AddDays(1))
         {
             bool Covers(PlanPeriodEntity p) => p.StartDate <= d && d <= p.EndDate;
             if (periods.Any(p => p.Kind == "vacation" && Covers(p))) types[d] = "vacation";
             else if (periods.Any(p => p.Kind == "school" && Covers(p))) types[d] = "school";
-            else if (periods.Any(p => p.Kind == "rotation" && p.UnitId is { } u && schoolUnits.Contains(u) && Covers(p))) types[d] = "school";
         }
         var lernfelder = periods.Where(p => p.Kind == "school").SelectMany(p => p.DepartmentIds).Distinct().ToList();
         return (types, lernfelder);

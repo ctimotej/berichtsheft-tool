@@ -90,6 +90,7 @@ public sealed class AppHost : IDisposable
         public PlanService Plan { get; }
         public UnitService Units { get; }
         public ExamService Exam { get; }
+        public EvaluationService Evaluation { get; }
 
         internal Session(BerichtsheftDbContext db, BerichtsheftContext ctx)
         {
@@ -101,6 +102,7 @@ public sealed class AppHost : IDisposable
             Units = new UnitService(db);
             Reports = new ReportService(db, ctx);
             Exam = new ExamService(Reports);
+            Evaluation = new EvaluationService(db);
         }
 
         public void Dispose() => Db.Dispose();

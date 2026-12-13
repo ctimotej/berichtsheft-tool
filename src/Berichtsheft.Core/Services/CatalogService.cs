@@ -38,7 +38,7 @@ public sealed class CatalogService
 
     public List<int> ActiveIds(string kind) => ListDepartments(onlyActive: true, kind: kind).Select(d => d.Id).ToList();
 
-    private DepartmentEntity GetDepartment(int id) => _db.Departments.Find(id) ?? throw new NotFoundError("Das Thema bzw. Fach wurde nicht gefunden.");
+    private DepartmentEntity GetDepartment(int id) => _db.Departments.Find(id) ?? throw new NotFoundError("Das Thema bzw. Lernfeld wurde nicht gefunden.");
 
     private DepartmentOut OutOf(int id) => ListDepartments().First(d => d.Id == id);
 
@@ -46,7 +46,7 @@ public sealed class CatalogService
     {
         var lower = name.ToLower();
         if (_db.Departments.Any(d => d.Name.ToLower() == lower && d.Id != exceptId))
-            throw new InvalidInputError($"Es gibt schon ein Thema oder Fach mit dem Namen „{name}“.", "name");
+            throw new InvalidInputError($"Es gibt schon ein Thema oder Lernfeld mit dem Namen „{name}“.", "name");
     }
 
     public DepartmentOut CreateDepartment(DepartmentIn data)
@@ -204,6 +204,7 @@ public sealed class CatalogService
     internal sealed class ImportUnit
     {
         public string Name = "", Description = "";
+        /// <summary>Only read to skip the old Abteilung "Berufsschule" of older exports.</summary>
         public bool IsSchool;
         public List<string> Topics = new();
     }
@@ -242,10 +243,11 @@ public sealed class CatalogService
         foreach (var u in units)
         {
             var name = Kinds.Ws(u.Name);
+            if (u.IsSchool) continue; // old exports: the Abteilung "Berufsschule" no longer exists (Berufsschule is a day type)
             if (name.Length == 0 || _db.Units.AsEnumerable().Any(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) continue;
             var topicIds = u.Topics.Select(t => existing.FirstOrDefault(x => x.Name.Equals(t, StringComparison.OrdinalIgnoreCase) && x.Kind == "topic")?.Id)
                 .Where(i => i != null).Select(i => i!.Value).Distinct().ToList();
-            _db.Units.Add(new UnitEntity { Name = name, Description = u.Description, TopicIds = topicIds, IsSchool = u.IsSchool, Active = true });
+            _db.Units.Add(new UnitEntity { Name = name, Description = u.Description, TopicIds = topicIds, Active = true });
             _db.SaveChanges();
         }
         return new ImportResult(depCreated, created, skipped);
@@ -350,9 +352,9 @@ public sealed class CatalogService
                 name = d.Name, description = d.Description, active = d.Active, kind = d.Kind, code = d.Code,
                 snippets = d.Snippets.OrderBy(s => s.Id).Select(s => new { text = s.Text, category = s.Category, difficulty = s.Difficulty, tags = s.Tags, active = s.Active }),
             }),
-            units = _db.Units.AsNoTracking().AsEnumerable().OrderBy(u => u.SortOrder).ThenBy(u => u.Id).Select(u => new
+            units = _db.Units.AsNoTracking().AsEnumerable().Where(u => !u.IsSchool).OrderBy(u => u.SortOrder).ThenBy(u => u.Id).Select(u => new
             {
-                name = u.Name, description = u.Description, is_school = u.IsSchool, topics = u.TopicIds.Where(names.ContainsKey).Select(i => names[i]),
+                name = u.Name, description = u.Description, topics = u.TopicIds.Where(names.ContainsKey).Select(i => names[i]),
             }),
         };
         return JsonSerializer.SerializeToUtf8Bytes(doc, new JsonSerializerOptions(Json.Options) { WriteIndented = true });

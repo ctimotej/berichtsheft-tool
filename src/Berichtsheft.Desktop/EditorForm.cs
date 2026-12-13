@@ -24,7 +24,7 @@ internal sealed class EditorForm : Form
     private readonly Label _subjectsInfo = new() { AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(6, 6, 0, 0) };
     private readonly DataGridView _grid = Ui.Grid();
     private readonly TextBox _remarks = new() { Multiline = true, Height = 44, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical };
-    private readonly Label _hoursHint = new() { AutoSize = true, ForeColor = Color.Firebrick };
+    private readonly Label _hoursHint = new() { AutoSize = true, ForeColor = Theme.Error };
     private AppSettings _cfg = new();
     private readonly Label _total = new() { AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Bottom };
     private List<ReportDay> _days = new();
@@ -94,7 +94,7 @@ internal sealed class EditorForm : Form
         _remarks.TextChanged += (_, _) => Dirty();
 
         var buttons = Ui.ButtonBar(DockStyle.Bottom,
-            Ui.Button("Speichern", (_, _) => Ui.Try(() => Save())),
+            Ui.Primary(Ui.Button("Speichern", (_, _) => Ui.Try(() => Save()))),
             Ui.Button("Alles neu erzeugen", (_, _) => Ui.Try(RegenerateAll), 120),
             Ui.Button("Stunden prüfen…", (_, _) => Ui.Try(CheckHours), 110),
             Ui.Button("In Word öffnen", (_, _) => Ui.Try(OpenWord), 110),
@@ -164,7 +164,7 @@ internal sealed class EditorForm : Form
     {
         _total.Text = "Gesamt: " + Scheduling.FormatHours(_days.SelectMany(d => d.Entries).Sum(e => e.Hours ?? 0)) + " Std.";
         var n = HoursCheck.Check(_days, _cfg).Count;
-        _hoursHint.Text = n > 0 ? $"⚠ {n} Tag(e) weichen von der Sollzeit ab" : "";
+        _hoursHint.Text = n > 0 ? $"⚠ {n} Tag(e) weichen von der Sollarbeitszeit ab" : "";
     }
 
     /// <summary>Lists the days whose hours do not match the working hours and offers to spread the expected hours over the entries.</summary>
@@ -364,6 +364,7 @@ internal sealed class EditorForm : Form
                 }
                 catch (Berichtsheft.Core.AppError) { day.Entries = new() { new ReportEntry { Text = "Berufsschule", Hours = cfg.FillHours ? cfg.SchoolHoursPerDay : null } }; }
             }
+            else if (Scheduling.IsAbsence(type)) day.Entries = new() { Scheduling.AbsenceEntry(type, cfg.HoursPerDay) };
             else day.Entries = new() { new ReportEntry { Text = Ui.DayTypeName(type) } };
         }
         else day.Type = type;

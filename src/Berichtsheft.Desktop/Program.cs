@@ -17,6 +17,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        Theme.Initialize(); // light or dark, as set in Windows
 
         if (args.Length > 0 && args[0] == "--prepare-template")
         {
@@ -48,6 +49,8 @@ internal static class Program
         try
         {
             var cfg = AppConfig.Load();
+            Ui.LogsDir = cfg.LogsDir;
+            DataMove.Run(cfg); // old data folder (next to an old .exe, AppData) -> C:\BerichtsheftGenerator\data
             if (BackupService.ApplyPendingRestore(cfg) is { } kept)
                 MessageBox.Show($"Die Sicherung wurde wiederhergestellt.\n\nDie bisherigen Daten liegen noch hier:\n{kept}", Ui.Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
             host = new AppHost(cfg);

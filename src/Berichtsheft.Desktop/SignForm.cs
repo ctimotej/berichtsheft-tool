@@ -74,7 +74,7 @@ internal sealed class SignaturePad : Control
 internal sealed class SignForm : Form
 {
     private readonly SignaturePad _pad = new() { Dock = DockStyle.Fill };
-    private readonly RadioButton _useDefault = new() { Text = "Gespeicherte Unterschrift verwenden", AutoSize = true };
+    private readonly RadioButton _useDefault = new() { Text = "Standard-Unterschrift verwenden", AutoSize = true };
     private readonly RadioButton _useNew = new() { Text = "Neu unterschreiben:", AutoSize = true, Checked = true };
     private readonly CheckBox _saveDefault = new() { Text = "Als Standard-Unterschrift speichern", AutoSize = true, Checked = true };
     private byte[]? _fileImage;

@@ -32,6 +32,7 @@ internal sealed class MainForm : Form
         ClientSize = new Size(820, 480);
         MinimumSize = new Size(640, 360);
         StartPosition = FormStartPosition.CenterScreen;
+        Theme.Attach(this);
 
         _statusBar.Items.Add(_status);
         ApplyMode();
@@ -42,20 +43,21 @@ internal sealed class MainForm : Form
     // ------------------------------------------------------------ modes: Azubi (write reports) / Ausbilder (sign files)
     private readonly StatusStrip _statusBar = new();
     private TrainerPanel? _trainerPanel;
-    private bool _trainer;          // current mode of this session - never saved, every start is the normal mode
+    private bool _trainer;          // current mode of this session - a start is in the normal mode, unless the role is Ausbilder
+    private string _trainerName = "";
     private bool _trainerAllowed;   // "Ausbilder-Modus anbieten" in the settings
 
     /// <summary>Rebuilds menu and content for the mode saved in the settings.</summary>
     private void ApplyMode()
     {
-        using (var s = _host.Open()) _trainerAllowed = s.Settings.Get().TrainerModeEnabled;
+        using (var s = _host.Open()) { var cfg = s.Settings.Get(); _trainerAllowed = cfg.TrainerModeEnabled; _trainerName = cfg.TrainerName.Trim(); }
         if (!_trainerAllowed) _trainer = false; // switched off in the settings while in that mode
         SuspendLayout();
         foreach (Control c in Controls.OfType<Control>().ToList()) { Controls.Remove(c); if (c != _grid && c != _statusBar) c.Dispose(); }
         _trainerPanel = null;
         _status.Text = "";
         if (_trainer) BuildTrainerUi(); else BuildTraineeUi();
-        Text = _trainer ? Ui.Title + " – Ausbilder" : Ui.Title;
+        Text = _trainer ? Ui.Title + " – Ausbilder" + (_trainerName.Length > 0 ? $" ({_trainerName})" : "") : Ui.Title;
         ResumeLayout(true);
         if (_tray != null) _tray.ContextMenuStrip = TrayMenu();
         if (!_trainer && IsHandleCreated) Reload();
@@ -71,10 +73,14 @@ internal sealed class MainForm : Form
         return view;
     }
 
-    private ToolStripMenuItem HelpMenu() => Menu("&Hilfe", Item("&Info", Keys.None, (_, _) =>
+    private ToolStripMenuItem HelpMenu()
+    {
+        var setup = Item("&Einrichtungsassistent…", Keys.None, (_, _) => RunSetup()); // asks Azubi or Ausbilder first
+        return Menu("&Hilfe", setup, Item("&Info", Keys.None, (_, _) =>
         Ui.Info($"{Ui.Title} {Program.Version}\n{Ui.Copyright}\n\n" +
                 (_trainer ? "Ausbilder-Modus: unterschreibt fertige Berichtshefte (PDF/Word) per Drag & Drop.\n"
                           : "Erstellt Ausbildungsnachweise aus deiner Word-Vorlage.\n") + $"Daten: {_host.Config.DataDir}")));
+    }
 
     private void SetMode(bool trainer)
     {
@@ -118,7 +124,7 @@ internal sealed class MainForm : Form
             new ToolStripSeparator(),
             Item("&Beenden", Keys.None, (_, _) => Quit())));
         menu.Items.Add(Menu("&Bericht",
-            Item("&Bearbeiten", Keys.Enter, (_, _) => EditSelected()),
+            Item("&Bearbeiten…", Keys.Enter, (_, _) => EditSelected()),
             Item("In &Word öffnen", Keys.None, (_, _) => OpenInWord()),
             Item("&Speichern unter…", Keys.Control | Keys.S, (_, _) => SaveAs()),
             Item("&Unterschreiben…", Keys.None, (_, _) => Sign()),
@@ -126,6 +132,7 @@ internal sealed class MainForm : Form
             Item("&Löschen", Keys.Delete, (_, _) => DeleteSelected())));
         menu.Items.Add(Menu("&Extras",
             Item("&Wochenübersicht…", Keys.None, (_, _) => ShowCoverage()),
+            Item("&Auswertung…", Keys.None, (_, _) => Show(new EvaluationForm(_host))),
             Item("&Planung…", Keys.None, (_, _) => Show(new PlanForm(_host))),
             Item("&Themen und Textbausteine…", Keys.None, (_, _) => Show(new CatalogForm(_host))),
             Item("&Vorlagen…", Keys.None, (_, _) => Show(new TemplatesForm(_host))),
@@ -147,8 +154,8 @@ internal sealed class MainForm : Form
         }
 
         var buttons = Ui.ButtonBar(DockStyle.Bottom,
-            Ui.Button("Neuer Bericht…", (_, _) => NewReport(), 120),
-            Ui.Button("Bearbeiten", (_, _) => EditSelected()),
+            Ui.Primary(Ui.Button("Neuer Bericht…", (_, _) => NewReport(), 120)),
+            Ui.Button("Bearbeiten…", (_, _) => EditSelected()),
             Ui.Button("In Word öffnen", (_, _) => OpenInWord(), 110),
             Ui.Button("Unterschreiben…", (_, _) => Sign(), 110),
             Ui.Button("Löschen", (_, _) => DeleteSelected()));
@@ -202,16 +209,20 @@ internal sealed class MainForm : Form
     private void FirstStart()
     {
         bool needsSetup;
-        using (var s = _host.Open()) needsSetup = s.Settings.Get().TraineeName.Trim().Length == 0;
+        using (var s = _host.Open())
+        {
+            var cfg = s.Settings.Get();
+            needsSetup = cfg.NeedsSetup;
+            _trainer = cfg.IsTrainer && cfg.TrainerModeEnabled; // an Ausbilder only signs: start right in that mode
+        }
         ApplyMode();
+        Reload();
+        ApplyTray();
         if (needsSetup)
         {
             ShowMain();
-            Ui.Info("Willkommen! Bitte zuerst deinen Namen, den Ausbildungsbeginn und die Vorlage-Angaben eintragen.");
-            Show(new SettingsForm(_host));
+            BeginInvoke(RunSetup); // after the window is on screen
         }
-        Reload();
-        ApplyTray();
     }
 
     private void Show(Form f)
@@ -221,15 +232,31 @@ internal sealed class MainForm : Form
         if (f is SettingsForm) { ApplyTray(); ApplyMode(); }
     }
 
+    /// <summary>The Einrichtungsassistent: on the first start (no name yet) and via Hilfe.</summary>
+    private void RunSetup()
+    {
+        bool createFirst;
+        using (var w = new SetupWizard(_host))
+        {
+            if (w.ShowDialog(this) == DialogResult.OK) _trainer = w.IsTrainer;
+            createFirst = w.CreateFirstReport;
+        }
+        ApplyTray();
+        ApplyMode();
+        Reload();
+        if (createFirst) NewReport();
+    }
+
     private void Quit() { _exiting = true; Close(); }
 
     /// <summary>Applies the "Systray" setting: tray icon and hotkey on, or both removed again.</summary>
     private void ApplyTray()
     {
-        bool enabled;
-        using (var s = _host.Open()) enabled = s.Settings.Get().TrayEnabled;
+        bool enabled, autostart;
+        using (var s = _host.Open()) { var cfg = s.Settings.Get(); enabled = cfg.TrayEnabled; autostart = cfg.AutostartEnabled && cfg.TrayEnabled; }
         if (enabled && _tray == null)
         {
+            if (autostart) Autostart.Apply(true); // the .exe may have been moved or replaced: point the autostart entry here
             _tray = new NotifyIcon { Icon = Ui.AppIcon ?? SystemIcons.Application, Text = Ui.Title + " (Strg+Umschalt+B)", ContextMenuStrip = TrayMenu(), Visible = true };
             _tray.DoubleClick += (_, _) => ShowMain();
             _tray.BalloonTipClicked += (_, _) => { ShowMain(); if (_reminderWeek is { } w) { _reminderWeek = null; NewReport(w); } };
@@ -465,8 +492,8 @@ internal static class ReportFiles
         return s.Reports.Download(id);
     }
 
-    /// <summary>Save one report as PDF (default) or Word, several as a ZIP of PDFs or Word documents.
-    /// The format is picked in the save dialog.</summary>
+    /// <summary>Save one report as PDF or Word, several as a ZIP of PDFs or Word documents. The dialog preselects
+    /// the format from the settings ("Speichern als", default PDF); it can be switched there per file.</summary>
     public static void SaveAs(IWin32Window owner, AppHost host, IReadOnlyList<int> ids)
     {
         Ui.Try(() =>
@@ -480,18 +507,25 @@ internal static class ReportFiles
                 suggested = Path.GetFileNameWithoutExtension(string.IsNullOrEmpty(r.DocumentKey) ? $"Berichtsheft_{r.Year}_KW{r.CalendarWeek}" : r.DocumentKey.Split('/').Last());
             }
             else suggested = "Berichtshefte";
+            var docxDefault = s.Settings.Get().SaveFormat == "docx";
             using var dlg = new SaveFileDialog
             {
                 FileName = suggested,
                 OverwritePrompt = true,
                 AddExtension = true,
-                FilterIndex = 1, // PDF is the default
+                FilterIndex = docxDefault ? 2 : 1,
+                DefaultExt = docxDefault && single ? "docx" : single ? "pdf" : "zip",
                 Filter = single ? "PDF-Dokument (*.pdf)|*.pdf|Word-Dokument (*.docx)|*.docx"
                                 : "ZIP mit PDF-Dokumenten (*.zip)|*.zip|ZIP mit Word-Dokumenten (*.zip)|*.zip",
             };
             if (dlg.ShowDialog(owner) != DialogResult.OK) return;
             var pdf = dlg.FilterIndex == 1;
-            if (single && Path.GetExtension(dlg.FileName).Equals(".docx", StringComparison.OrdinalIgnoreCase)) pdf = false; // typed extension wins
+            if (single) // a typed extension wins over the chosen filter
+            {
+                var ext = Path.GetExtension(dlg.FileName);
+                if (ext.Equals(".docx", StringComparison.OrdinalIgnoreCase)) pdf = false;
+                else if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase)) pdf = true;
+            }
             byte[] data;
             var old = Cursor.Current;
             Cursor.Current = Cursors.WaitCursor;
