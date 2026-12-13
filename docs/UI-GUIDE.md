@@ -16,6 +16,8 @@ The same thing has the same name everywhere – in windows, buttons, messages an
 | **Berufsschule** | a Tagesart and a kind of period in the Planung – **never an Abteilung** | |
 | **Planung** | Einsatz (Abteilung per period), Berufsschule blocks, Urlaub | Plan, Rotation |
 | **Standard-Unterschrift** | the saved signature used for signing | gespeicherte Unterschrift |
+| **Ausbildungsjahr** | 1st, 2nd, 3rd year of the training, counted from the Ausbildungsbeginn | Lehrjahr |
+| **Auswertung** | days per Abteilung, Berufsschule and absences | Statistik |
 | **Sollarbeitszeit** | hours a day must add up to (Stunden pro Arbeitstag / Schultag) | Sollzeit |
 | **Infobereich** | the notification area of the Windows taskbar | Systray, Tray |
 | **schon** | „Für diese Woche gibt es schon einen Bericht“ | bereits |

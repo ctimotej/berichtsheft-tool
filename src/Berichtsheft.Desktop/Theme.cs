@@ -170,6 +170,16 @@ internal static class Theme
                 else if (StripModes.TryGetValue(strip, out var mode)) strip.RenderMode = (ToolStripRenderMode)mode;
                 strip.ForeColor = dark ? p.Text : Color.Empty;
                 break;
+            case RadioButton toggle when toggle.Appearance == Appearance.Button:
+                // toggle buttons (e.g. Ausbildungsjahr in the Auswertung): flat, the pressed one tinted with the accent
+                toggle.FlatStyle = FlatStyle.Flat;
+                toggle.UseVisualStyleBackColor = false;
+                toggle.BackColor = dark ? p.Button : SystemColors.Window;
+                toggle.ForeColor = dark ? p.Text : SystemColors.ControlText;
+                toggle.FlatAppearance.BorderColor = dark ? p.Border : SystemColors.ControlDark;
+                toggle.FlatAppearance.CheckedBackColor = dark ? Color.FromArgb(28, 52, 82) : Color.FromArgb(204, 228, 247);
+                toggle.FlatAppearance.MouseOverBackColor = dark ? p.ButtonHover : Color.FromArgb(229, 241, 251);
+                break;
             case TabPage tp:
                 tp.UseVisualStyleBackColor = !dark;
                 tp.BackColor = dark ? p.Back : Color.Empty;

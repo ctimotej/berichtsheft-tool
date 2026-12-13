@@ -132,6 +132,7 @@ internal sealed class MainForm : Form
             Item("&Löschen", Keys.Delete, (_, _) => DeleteSelected())));
         menu.Items.Add(Menu("&Extras",
             Item("&Wochenübersicht…", Keys.None, (_, _) => ShowCoverage()),
+            Item("&Auswertung…", Keys.None, (_, _) => Show(new EvaluationForm(_host))),
             Item("&Planung…", Keys.None, (_, _) => Show(new PlanForm(_host))),
             Item("&Themen und Textbausteine…", Keys.None, (_, _) => Show(new CatalogForm(_host))),
             Item("&Vorlagen…", Keys.None, (_, _) => Show(new TemplatesForm(_host))),

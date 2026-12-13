@@ -34,6 +34,10 @@ from the plan) → edit the lines → *Unterschreiben* → *In Word öffnen* / *
   „Berufsschule“ as the header text.
 - **Line wrapping:** entries longer than a form line continue on the next line (width per template,
   default 95 characters); the editor shows how many lines each day really needs
+- **Auswertung** (*Extras*): days per Abteilung (with weeks, share and hours), Berufsschule days and weeks, and Urlaub /
+  Krank / Feiertag – for the whole training or one Ausbildungsjahr (toggle at the top). Counted per day, so a mixed week
+  splits between its Abteilung and the Berufsschule; drafts count too. Selecting a row lists its weeks; a double click
+  opens the Bericht.
 - **Wochenübersicht:** every week of the training as a grid – missing, draft, signed,
   overdue; one click creates a missing week or a whole gap. Warning on the dashboard and in the menu.
 - **Prüfungsexport:** all reports of the training (or one Ausbildungsjahr, or a custom period) as one PDF
