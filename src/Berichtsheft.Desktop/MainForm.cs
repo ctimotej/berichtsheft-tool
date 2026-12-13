@@ -246,10 +246,11 @@ internal sealed class MainForm : Form
     /// <summary>Applies the "Systray" setting: tray icon and hotkey on, or both removed again.</summary>
     private void ApplyTray()
     {
-        bool enabled;
-        using (var s = _host.Open()) enabled = s.Settings.Get().TrayEnabled;
+        bool enabled, autostart;
+        using (var s = _host.Open()) { var cfg = s.Settings.Get(); enabled = cfg.TrayEnabled; autostart = cfg.AutostartEnabled && cfg.TrayEnabled; }
         if (enabled && _tray == null)
         {
+            if (autostart) Autostart.Apply(true); // the .exe may have been moved or replaced: point the autostart entry here
             _tray = new NotifyIcon { Icon = Ui.AppIcon ?? SystemIcons.Application, Text = Ui.Title + " (Strg+Umschalt+B)", ContextMenuStrip = TrayMenu(), Visible = true };
             _tray.DoubleClick += (_, _) => ShowMain();
             _tray.BalloonTipClicked += (_, _) => { ShowMain(); if (_reminderWeek is { } w) { _reminderWeek = null; NewReport(w); } };

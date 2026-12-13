@@ -24,7 +24,7 @@ public sealed class AppConfig
     public string TemplatesDir => Path.Combine(DataDir, "templates");
 
     /// <param name="baseDir">Folder the data folder is placed in (default: C:\BerichtsheftGenerator on Windows, see
-    /// <see cref="InstallLocation"/>; next to the program if that cannot be written).</param>
+    /// <see cref="DataLocation"/>; next to the program if that cannot be written).</param>
     /// <param name="overrides">Values that win over the environment (keys like "DATA_DIR").</param>
     public static AppConfig Load(string? baseDir = null, IDictionary<string, string?>? overrides = null)
     {
@@ -37,8 +37,8 @@ public sealed class AppConfig
 
         var cfg = new AppConfig();
         var dataDir = Get("DATA_DIR");
-        if (dataDir == null && baseDir == null && OperatingSystem.IsWindows() && CanWrite(InstallLocation.Root))
-            dataDir = InstallLocation.DataDir; // the one fixed place: C:\BerichtsheftGenerator\data
+        if (dataDir == null && baseDir == null && OperatingSystem.IsWindows() && CanWrite(DataLocation.Root))
+            dataDir = DataLocation.DataDir; // the one fixed place: C:\BerichtsheftGenerator\data
         if (dataDir == null)
         {
             // C:\BerichtsheftGenerator not writable (locked-down PC) or not Windows: as before, next to the program

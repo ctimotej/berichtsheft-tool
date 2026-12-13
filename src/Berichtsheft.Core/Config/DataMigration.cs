@@ -1,16 +1,14 @@
 namespace Berichtsheft.Core.Config;
 
-/// <summary>The fixed place of the program and its data on Windows: <c>C:\BerichtsheftGenerator</c> (on the system
-/// drive) with the data in its <c>data</c> subfolder. Older versions kept the data next to the .exe or in
-/// %LOCALAPPDATA%\Berichtsheft\data; <see cref="DataMigration"/> moves it from there once.</summary>
-public static class InstallLocation
+/// <summary>The fixed place of the data on Windows: <c>C:\BerichtsheftGenerator\data</c> (on the system drive), wherever
+/// the .exe itself is. Older versions kept the data next to the .exe or in %LOCALAPPDATA%\Berichtsheft\data;
+/// <see cref="DataMigration"/> moves it from there once.</summary>
+public static class DataLocation
 {
     public const string FolderName = "BerichtsheftGenerator";
-    public const string ExeName = "Berichtsheft.exe";
 
     public static string Root => Path.Combine(Path.GetPathRoot(Environment.SystemDirectory) is { Length: > 0 } drive ? drive : @"C:\", FolderName);
     public static string DataDir => Path.Combine(Root, "data");
-    public static string ExePath => Path.Combine(Root, ExeName);
     /// <summary>Fallback of older versions when the folder next to the .exe was not writable.</summary>
     public static string LegacyAppDataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Berichtsheft", "data");
 }

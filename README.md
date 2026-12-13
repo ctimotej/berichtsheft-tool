@@ -88,11 +88,10 @@ Requirement: Windows 10/11. None for the release package (`Berichtsheft.exe` is 
 [docs/INSTALL-EXE.md](docs/INSTALL-EXE.md)). Building needs the **.NET 8 SDK**.
 Optional: **LibreOffice** – enables uploading old `.doc` templates and the PDF exam export.
 
-Start `Berichtsheft.exe` from anywhere (no installer needed): it sets itself up in **`C:\BerichtsheftGenerator`** with a
-desktop and start menu shortcut, and all data lives in `C:\BerichtsheftGenerator\data` (database, templates, generated
-reports, logs) – back up this folder or use *Datensicherung*. Data of older versions is moved there automatically.
-Deleting the data folder resets the program to the example data. A newer `.exe` started the same way updates the
-installed one. Details: [docs/INSTALL-EXE.md](docs/INSTALL-EXE.md).
+Start `Berichtsheft.exe` from wherever you put it (no installer needed). All data lives in
+**`C:\BerichtsheftGenerator\data`** (database, templates, generated reports, logs), wherever the `.exe` is – back up this
+folder or use *Datensicherung*. Data of older versions (next to the old `.exe` or in AppData) is moved there automatically.
+Deleting the data folder resets the program to the example data. Details: [docs/INSTALL-EXE.md](docs/INSTALL-EXE.md).
 
 From source: `dotnet run --project src/Berichtsheft.Desktop` (Windows), or `tools/build-exe.sh` (Linux/macOS) / `tools\build-exe.ps1` (PowerShell) for the `.exe`.
 
