@@ -5,9 +5,11 @@ using Berichtsheft.Core.Signature;
 
 namespace Berichtsheft.Desktop;
 
-/// <summary>First start: asks only what is needed for the first Bericht, step by step, and leaves everything else at its
-/// default (changeable later under Extras > Einstellungen). Also reachable via Hilfe > Einrichtungsassistent.
-/// Nothing is saved before "Fertig"; "Später" closes it and it comes back at the next start until a name is set.</summary>
+/// <summary>First start: asks only what is needed, step by step, and leaves everything else at its default (changeable
+/// later under Extras > Einstellungen). Also reachable via Hilfe > Einrichtungsassistent. The first page asks who uses the
+/// program: an Azubi gets the steps for the first Bericht; an Ausbilder only gives a name and a signature and the program
+/// then starts in the Ausbilder mode. Nothing is saved before "Fertig"; "Später" closes it and it comes back at the next
+/// start until a name is set.</summary>
 internal sealed class SetupWizard : Form
 {
     private static readonly string[] States = { "", "BW", "BY", "BE", "BB", "HB", "HH", "HE", "MV", "NI", "NW", "RP", "SL", "SN", "ST", "SH", "TH" };
@@ -33,10 +35,20 @@ internal sealed class SetupWizard : Form
     private readonly Label _title = new() { AutoSize = true, Font = new Font("Segoe UI Semibold", 14f), Margin = new Padding(0) };
     private readonly Label _step = new() { AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(0, 4, 0, 0) };
     private readonly Panel _body = new() { Dock = DockStyle.Fill, Padding = new Padding(Ui.Gap, 0, Ui.Gap, 0) };
-    private readonly List<(string Title, Control Page, Func<bool> Leave)> _pages = new();
+    private enum For { Both, Azubi, Trainer }
+    private readonly List<(string Title, Control Page, Func<bool> Leave, For Who)> _pages = new();
+    private List<(string Title, Control Page, Func<bool> Leave, For Who)> Active =>
+        _pages.Where(p => p.Who == For.Both || p.Who == (IsTrainer ? For.Trainer : For.Azubi)).ToList();
     private int _index;
     private readonly Button _back, _next, _later;
 
+    // page 1: who uses the program
+    private readonly RadioButton _roleAzubi = new() { Text = "Ich bin Azubi – ich schreibe meine Berichte", AutoSize = true, Margin = new Padding(0, 0, 0, 6) };
+    private readonly RadioButton _roleTrainer = new() { Text = "Ich bin Ausbilder/in – ich unterschreibe fertige Berichte", AutoSize = true };
+    // Ausbilder: name and signature
+    private readonly TextBox _trainerName = new() { Width = 260 };
+    private readonly Label _trainerSigState = new() { AutoSize = true, Margin = new Padding(6, 8, 0, 0) };
+    private byte[]? _trainerSignature;
     // page 2: about you
     private readonly TextBox _name = new(), _company = new();
     private readonly ComboBox _profession = new() { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -56,7 +68,10 @@ internal sealed class SetupWizard : Form
     private readonly CheckBox _createFirst = new() { Text = "Jetzt den ersten Bericht erstellen", AutoSize = true, Checked = true, Margin = new Padding(0, 12, 0, 0) };
 
     /// <summary>After "Fertig": open "Neuer Bericht" right away.</summary>
-    public bool CreateFirstReport => DialogResult == DialogResult.OK && _createFirst.Checked;
+    public bool CreateFirstReport => DialogResult == DialogResult.OK && !IsTrainer && _createFirst.Checked;
+
+    /// <summary>The Ausbilder role was chosen: only name and signature, the program runs in the Ausbilder mode.</summary>
+    public bool IsTrainer => _roleTrainer.Checked;
 
     public SetupWizard(AppHost host)
     {
@@ -69,6 +84,7 @@ internal sealed class SetupWizard : Form
             _topics = s.Catalog.ListDepartments(onlyActive: true, kind: "topic");
             _hasRotation = s.Plan.List().Any(p => p.Kind == "rotation");
             _signature = s.Settings.GetDefaultSignature();
+            _trainerSignature = s.Settings.GetTrainerSignature();
         }
 
         var header = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(Ui.Gap, Ui.Gap, Ui.Gap, 8) };
@@ -91,13 +107,32 @@ internal sealed class SetupWizard : Form
     // ------------------------------------------------------------ pages
     private void BuildPages()
     {
-        var welcome = Paragraph(
-            "Der Berichtsheft Generator erstellt deine wöchentlichen Ausbildungsnachweise: Er füllt sie aus deinen Textbausteinen, " +
-            "rechnet Stunden und Kalenderwochen aus und unterschreibt sie mit deiner Unterschrift.\n\n" +
-            "In den nächsten Schritten trägst du nur das Nötigste ein – das dauert etwa zwei Minuten. Alles lässt sich später unter " +
-            "Extras > Einstellungen ändern.\n\n" +
-            $"Deine Daten liegen hier:\n{_host.Config.DataDir}");
-        _pages.Add(("Willkommen", welcome, () => true));
+        var welcome = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true };
+        welcome.Controls.Add(Paragraph(
+            "Der Berichtsheft Generator erstellt wöchentliche Ausbildungsnachweise: Er füllt sie aus Textbausteinen, " +
+            "rechnet Stunden und Kalenderwochen aus und unterschreibt sie. Ausbilder unterschreiben damit fertige Berichtshefte " +
+            "per Drag & Drop.\n\nWer nutzt das Programm?"));
+        var roles = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Padding = new Padding(Ui.Gap, 8, Ui.Gap, 8) };
+        roles.Controls.AddRange(new Control[] { _roleAzubi, _roleTrainer });
+        welcome.Controls.Add(roles);
+        welcome.Controls.Add(Paragraph(
+            "Danach trägst du nur das Nötigste ein. Alles lässt sich später unter Extras > Einstellungen ändern; diesen Assistenten " +
+            $"findest du unter Hilfe.\n\nDie Daten liegen hier:\n{_host.Config.DataDir}"));
+        _roleTrainer.Checked = _cfg.IsTrainer;
+        _roleAzubi.Checked = !_cfg.IsTrainer;
+        _roleAzubi.CheckedChanged += (_, _) => ShowPage(_index); // step count changes with the role
+        _pages.Add(("Willkommen", welcome, () => true, For.Both));
+
+        _trainerName.Text = _cfg.TrainerName;
+        var trainerSig = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
+        trainerSig.Controls.Add(Ui.Button("Unterschrift festlegen…", (_, _) => SetTrainerSignature(), 170));
+        trainerSig.Controls.Add(_trainerSigState);
+        UpdateSignatureState();
+        var trainer = Page(
+            Ui.Form(("Dein Name:", _trainerName), ("Unterschrift:", trainerSig)),
+            Hint("Mehr brauchst du nicht: Deine Unterschrift wird einmal gespeichert und in das Ausbilder-Feld jedes Berichtshefts " +
+                 "gesetzt, das du ins Fenster ziehst (PDF oder Word)."));
+        _pages.Add(("Name und Unterschrift", trainer, LeaveTrainer, For.Trainer));
 
         _profession.Items.AddRange(Professions);
         if (_cfg.Profession.Length > 0 && !Professions.Contains(_cfg.Profession)) _profession.Items.Add(_cfg.Profession);
@@ -115,7 +150,7 @@ internal sealed class SetupWizard : Form
                 ("Ausbildungsbeginn:", _start), ("Ausbildungsende:", _end), ("Bundesland:", _state)),
             Hint("Name und Betrieb stehen im Kopf jedes Berichts. Beruf und Ausbildungsbeginn bestimmen die Lernfelder der Berufsschule " +
                  "und die Nummer des Berichts. Das Bundesland trägt die Feiertage ein."));
-        _pages.Add(("Über dich", about, LeaveAbout));
+        _pages.Add(("Über dich", about, LeaveAbout, For.Azubi));
 
         _unit.Items.Add("(später wählen)");
         _unit.Items.AddRange(_units.Select(u => (object)u.Name).ToArray());
@@ -136,7 +171,7 @@ internal sealed class SetupWizard : Form
                 ("Stunden pro Arbeitstag:", _hours), ("Stunden pro Schultag:", _schoolHours)),
             Hint("Die Abteilung ist, wo du gerade eingesetzt bist; ihre Themen sind vorausgewählt. Aus deren Textbausteinen entstehen " +
                  "die Einträge der Betriebstage. Berufsschultage wählst du pro Woche im Bericht oder als Zeitraum in der Planung."));
-        _pages.Add(("Wo du gerade arbeitest", work, () => true));
+        _pages.Add(("Wo du gerade arbeitest", work, () => true, For.Azubi));
 
         var sigRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(Ui.Gap) };
         sigRow.Controls.Add(Ui.Button("Unterschrift festlegen…", (_, _) => SetSignature(), 170));
@@ -144,14 +179,14 @@ internal sealed class SetupWizard : Form
         UpdateSignatureState();
         var sign = Page(sigRow, Hint("Optional: Zeichne deine Unterschrift einmal mit Maus oder Stift (oder wähle ein Bild). Sie wird als " +
                                      "Standard-Unterschrift gespeichert und beim Unterschreiben vorgeschlagen. Du kannst das auch überspringen."));
-        _pages.Add(("Deine Unterschrift", sign, () => true));
+        _pages.Add(("Deine Unterschrift", sign, () => true, For.Azubi));
 
         var done = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(Ui.Gap) };
         done.Controls.Add(_summary);
         done.Controls.Add(_createFirst);
-        _pages.Add(("Fertig", done, () => true));
+        _pages.Add(("Fertig", done, () => true, For.Both));
 
-        foreach (var (_, page, _) in _pages) { page.Dock = DockStyle.Fill; page.Visible = false; _body.Controls.Add(page); }
+        foreach (var (_, page, _, _) in _pages) { page.Dock = DockStyle.Fill; page.Visible = false; _body.Controls.Add(page); }
     }
 
     private static Control Page(Control content, Label hint)
@@ -173,21 +208,24 @@ internal sealed class SetupWizard : Form
     // ------------------------------------------------------------ navigation
     private void ShowPage(int index)
     {
-        _index = Math.Clamp(index, 0, _pages.Count - 1);
-        for (var i = 0; i < _pages.Count; i++) _pages[i].Page.Visible = i == _index;
-        _title.Text = _pages[_index].Title;
-        _step.Text = $"Schritt {_index + 1} von {_pages.Count}";
+        var pages = Active;
+        _index = Math.Clamp(index, 0, pages.Count - 1);
+        foreach (var p in _pages) p.Page.Visible = p.Page == pages[_index].Page;
+        _title.Text = pages[_index].Title;
+        _step.Text = $"Schritt {_index + 1} von {pages.Count}";
         _back.Visible = _index > 0;
-        var last = _index == _pages.Count - 1;
+        var last = _index == pages.Count - 1;
         _next.Text = last ? "Fertig" : "Weiter";
         AcceptButton = _next;
-        if (last) _summary.Text = Summary();
+        _createFirst.Visible = !IsTrainer;
+        if (last) _summary.Text = IsTrainer ? TrainerSummary() : Summary();
     }
 
     private void Next()
     {
-        if (!_pages[_index].Leave()) return;
-        if (_index < _pages.Count - 1) { ShowPage(_index + 1); return; }
+        var pages = Active;
+        if (!pages[_index].Leave()) return;
+        if (_index < pages.Count - 1) { ShowPage(_index + 1); return; }
         if (Save()) DialogResult = DialogResult.OK;
     }
 
@@ -198,6 +236,19 @@ internal sealed class SetupWizard : Form
         if (_end.Checked && _end.Value.Date <= _start.Value.Date) { Ui.Info("Das Ausbildungsende muss nach dem Ausbildungsbeginn liegen."); return false; }
         return true;
     }
+
+    private bool LeaveTrainer()
+    {
+        if (_trainerName.Text.Trim().Length == 0) { Ui.Info("Bitte deinen Namen eintragen."); _trainerName.Focus(); return false; }
+        if (_trainerSignature == null) { Ui.Info("Bitte deine Unterschrift festlegen – sie wird in jedes Berichtsheft gesetzt, das du unterschreibst."); return false; }
+        return true;
+    }
+
+    private string TrainerSummary() =>
+        "Das wird gespeichert:\n\n" +
+        $"• Name: {_trainerName.Text.Trim()}\n• Unterschrift: gespeichert\n\n" +
+        "Das Programm startet ab jetzt im Ausbilder-Modus. Ziehe fertige Berichtshefte (PDF oder Word, auch ganze Ordner) ins " +
+        "Fenster: Sie werden unterschrieben und in einem Unterordner neben den Dateien gespeichert – die Originale bleiben unverändert.";
 
     private UnitOut? SelectedUnit => _units.ElementAtOrDefault(_unit.SelectedIndex - 1);
     private List<int> CheckedTopics => _unitTopics.CheckedIndices.Cast<int>().Select(i => _topics[i].Id).ToList();
@@ -227,10 +278,37 @@ internal sealed class SetupWizard : Form
         UpdateSignatureState();
     }
 
-    private void UpdateSignatureState() => _sigState.Text = _signature != null ? "✓ gespeichert" : "noch keine";
-
-    private bool Save() => Ui.Try(() =>
+    private void SetTrainerSignature()
     {
+        using var f = new SignForm(hasDefault: false, "Deine Unterschrift:", showSaveDefault: false);
+        if (f.ShowDialog(this) != DialogResult.OK || f.Result?.Image == null) return;
+        Ui.Try(() => _trainerSignature = ImageSignature.NormalizeSignatureImage(ImageSignature.DecodeDataUrl(f.Result.Image)));
+        UpdateSignatureState();
+    }
+
+    private void UpdateSignatureState()
+    {
+        _sigState.Text = _signature != null ? "✓ gespeichert" : "noch keine";
+        _trainerSigState.Text = _trainerSignature != null ? "✓ festgelegt" : "noch keine";
+    }
+
+    private bool Save() => IsTrainer ? SaveTrainer() : SaveAzubi();
+
+    /// <summary>Ausbilder: only name, signature and the mode; the Azubi settings keep their values.</summary>
+    private bool SaveTrainer() => Ui.Try(() =>
+    {
+        _cfg.Role = "ausbilder";
+        _cfg.TrainerName = _trainerName.Text.Trim();
+        _cfg.TrainerModeEnabled = true;
+        _cfg.Validate();
+        using var s = _host.Open();
+        s.Settings.Update(_cfg);
+        s.Settings.SetTrainerSignature(_trainerSignature);
+    });
+
+    private bool SaveAzubi() => Ui.Try(() =>
+    {
+        _cfg.Role = "azubi";
         _cfg.TraineeName = _name.Text.Trim();
         _cfg.Company = _company.Text.Trim();
         _cfg.Profession = _profession.SelectedItem as string ?? "";

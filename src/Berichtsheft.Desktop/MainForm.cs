@@ -43,20 +43,21 @@ internal sealed class MainForm : Form
     // ------------------------------------------------------------ modes: Azubi (write reports) / Ausbilder (sign files)
     private readonly StatusStrip _statusBar = new();
     private TrainerPanel? _trainerPanel;
-    private bool _trainer;          // current mode of this session - never saved, every start is the normal mode
+    private bool _trainer;          // current mode of this session - a start is in the normal mode, unless the role is Ausbilder
+    private string _trainerName = "";
     private bool _trainerAllowed;   // "Ausbilder-Modus anbieten" in the settings
 
     /// <summary>Rebuilds menu and content for the mode saved in the settings.</summary>
     private void ApplyMode()
     {
-        using (var s = _host.Open()) _trainerAllowed = s.Settings.Get().TrainerModeEnabled;
+        using (var s = _host.Open()) { var cfg = s.Settings.Get(); _trainerAllowed = cfg.TrainerModeEnabled; _trainerName = cfg.TrainerName.Trim(); }
         if (!_trainerAllowed) _trainer = false; // switched off in the settings while in that mode
         SuspendLayout();
         foreach (Control c in Controls.OfType<Control>().ToList()) { Controls.Remove(c); if (c != _grid && c != _statusBar) c.Dispose(); }
         _trainerPanel = null;
         _status.Text = "";
         if (_trainer) BuildTrainerUi(); else BuildTraineeUi();
-        Text = _trainer ? Ui.Title + " – Ausbilder" : Ui.Title;
+        Text = _trainer ? Ui.Title + " – Ausbilder" + (_trainerName.Length > 0 ? $" ({_trainerName})" : "") : Ui.Title;
         ResumeLayout(true);
         if (_tray != null) _tray.ContextMenuStrip = TrayMenu();
         if (!_trainer && IsHandleCreated) Reload();
@@ -74,8 +75,7 @@ internal sealed class MainForm : Form
 
     private ToolStripMenuItem HelpMenu()
     {
-        var setup = Item("&Einrichtungsassistent…", Keys.None, (_, _) => RunSetup());
-        setup.Visible = !_trainer; // asks the Azubi's details
+        var setup = Item("&Einrichtungsassistent…", Keys.None, (_, _) => RunSetup()); // asks Azubi or Ausbilder first
         return Menu("&Hilfe", setup, Item("&Info", Keys.None, (_, _) =>
         Ui.Info($"{Ui.Title} {Program.Version}\n{Ui.Copyright}\n\n" +
                 (_trainer ? "Ausbilder-Modus: unterschreibt fertige Berichtshefte (PDF/Word) per Drag & Drop.\n"
@@ -209,7 +209,12 @@ internal sealed class MainForm : Form
     private void FirstStart()
     {
         bool needsSetup;
-        using (var s = _host.Open()) needsSetup = s.Settings.Get().TraineeName.Trim().Length == 0;
+        using (var s = _host.Open())
+        {
+            var cfg = s.Settings.Get();
+            needsSetup = cfg.NeedsSetup;
+            _trainer = cfg.IsTrainer && cfg.TrainerModeEnabled; // an Ausbilder only signs: start right in that mode
+        }
         ApplyMode();
         Reload();
         ApplyTray();
@@ -233,7 +238,7 @@ internal sealed class MainForm : Form
         bool createFirst;
         using (var w = new SetupWizard(_host))
         {
-            w.ShowDialog(this);
+            if (w.ShowDialog(this) == DialogResult.OK) _trainer = w.IsTrainer;
             createFirst = w.CreateFirstReport;
         }
         ApplyTray();

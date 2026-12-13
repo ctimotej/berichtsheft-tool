@@ -360,6 +360,28 @@ public class HostTests
     }
 
     [Fact]
+    public void Role_ausbilderNeedsOnlyNameForSetup_andOlderSettingsAreAzubi()
+    {
+        using var t = new TestHost();
+        using var s = t.Host.Open();
+        s.Settings.SetFlag("app_settings", System.Text.Json.JsonDocument.Parse("""{"trainee_name":"Max"}""").RootElement);
+        var cfg = s.Settings.Get();
+        Assert.Equal("azubi", cfg.Role);
+        Assert.False(cfg.NeedsSetup);
+
+        var trainer = new AppSettings { Role = "ausbilder" };
+        Assert.True(trainer.NeedsSetup); // no Azubi name asked - only the Ausbilder's
+        trainer.TrainerName = "Frau Müller";
+        trainer.Validate();
+        s.Settings.Update(trainer);
+        var back = s.Settings.Get();
+        Assert.True(back.IsTrainer);
+        Assert.False(back.NeedsSetup);
+        Assert.Equal("Frau Müller", back.TrainerName);
+        Assert.Throws<Berichtsheft.Core.InvalidInputError>(() => new AppSettings { Role = "chef" }.Validate());
+    }
+
+    [Fact]
     public void SaveFormat_rejectsUnknownFormats()
     {
         Assert.Throws<Berichtsheft.Core.InvalidInputError>(() => new AppSettings { SaveFormat = "odt" }.Validate());

@@ -78,8 +78,9 @@ from the plan) → edit the lines → *Unterschreiben* → *In Word öffnen* / *
   behave like generated ones (signing, PDF/Word, coverage, bulk export) – only "regenerate" is disabled for them.
 - **Sign and export a period:** *Datei > Berichte unterschreiben und exportieren* signs all unsigned reports in a
   date range in one step and saves them as one ZIP of PDFs (or Word files).
-- **Ausbilder mode:** the program always starts in the normal (Azubi) mode. Tick *Ausbilder-Modus anbieten* in the settings to get
-  *Ansicht > Ausbilder-Modus*, which turns the window into a
+- **Ausbilder mode:** an Ausbilder who picks *Ich bin Ausbilder/in* in the Einrichtungsassistent only enters a name and a
+  signature, and the program then always starts in this mode. Otherwise it starts in the normal (Azubi) mode; tick
+  *Ausbilder-Modus anbieten* in the settings to get *Ansicht > Ausbilder-Modus*. The mode turns the window into a
   signing desk: drag finished Berichtshefte (**.pdf** or **.docx**, single files or whole folders) onto it. The
   Ausbilder's saved signature and the date are placed in the field "Ausbildender bzw. Ausbilder", and the results land in a
   new subfolder `Berichtsheft-signiert-<yyyy-MM-dd>_<HH-mm>` next to the originals (which stay untouched). Optionally
@@ -103,7 +104,8 @@ From source: `dotnet run --project src/Berichtsheft.Desktop` (Windows), or `tool
 
 ## First steps
 
-On the first start the **Einrichtungsassistent** asks for name, profession, training start, federal state, the current
+On the first start the **Einrichtungsassistent** first asks who uses the program. An **Ausbilder** only enters a name
+and draws a signature – that's all. An **Azubi** is asked for name, profession, training start, federal state, the current
 Abteilung (its Themen preselected, optionally entered in the Planung), working hours and optionally the signature, then
 offers to create the first Bericht. *Später* skips it (it comes back until a name is set); *Hilfe > Einrichtungsassistent…*
 runs it again.
