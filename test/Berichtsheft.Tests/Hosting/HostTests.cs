@@ -170,7 +170,29 @@ public class HostTests
         Assert.Equal(new DateOnly(2026, 10, 5), r.StartDate);
         Assert.Equal(8, days[0].Entries.Sum(e => e.Hours));
         Assert.Equal("Urlaub", days[1].Entries.Single().Text);
+        Assert.Equal(8, days[1].Entries.Single().Hours);
         Assert.Throws<Berichtsheft.Core.InvalidInputError>(() => s.Reports.ImportWeek(Berichtsheft.Core.Dtos.ImportWeek.Blank(new DateOnly(2026, 10, 8))));
+    }
+
+    [Fact]
+    public void VacationAndSickDaysAreOneLineWithAFullWorkingDay()
+    {
+        using var t = new TestHost();
+        using var s = t.Host.Open();
+        s.Settings.Update(new AppSettings { TraineeName = "Max", HoursPerDay = 8, FillHours = false }); // counted even without "Stunden verteilen"
+        var topics = s.Catalog.ListDepartments(kind: "topic").Select(x => x.Id).ToList();
+        var monday = new DateOnly(2026, 9, 28);
+        var (r, _) = s.Reports.Generate(new GenerateRequest
+        {
+            StartDate = monday, DepartmentIds = topics, Seed = 3,
+            DayTypes = new() { [monday.AddDays(1)] = "vacation", [monday.AddDays(2)] = "sick" },
+        });
+        var days = s.Reports.ToOut(r).Days;
+        var vacation = Assert.Single(days[1].Entries);
+        Assert.Equal(("Urlaub", (double?)8), (vacation.Text, vacation.Hours));
+        var sick = Assert.Single(days[2].Entries);
+        Assert.Equal(("Krank", (double?)8), (sick.Text, sick.Hours));
+        Assert.DoesNotContain(Berichtsheft.Core.Services.HoursCheck.Check(days, s.Settings.Get()), i => i.DayIndex is 1 or 2);
     }
 
     [Fact]
@@ -264,10 +286,12 @@ public class HostTests
             Day(1, "work", 3, 4.5),        // 7.5
             Day(2, "school", 7),           // ok (school hours)
             Day(3, "work", null, null),    // no hours at all
-            Day(4, "vacation", new double?[] { null }), // no expectation
+            Day(4, "vacation", 8),         // ok: a full working day
+            Day(5, "sick", new double?[] { null }),     // Krank counts as a full day too
+            Day(6, "holiday", new double?[] { null }),  // no expectation
         };
         var issues = Berichtsheft.Core.Services.HoursCheck.Check(days, cfg);
-        Assert.Equal(new[] { 1, 3 }, issues.Select(x => x.DayIndex).ToArray());
+        Assert.Equal(new[] { 1, 3, 5 }, issues.Select(x => x.DayIndex).ToArray());
         Assert.Contains("7,5 Std. statt 8", issues[0].Message);
 
         Berichtsheft.Core.Services.HoursCheck.Redistribute(days, cfg, issues.Select(x => x.DayIndex));

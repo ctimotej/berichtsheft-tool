@@ -275,9 +275,13 @@ public sealed class ReportService
             else if (t == "school" && schoolEntries.TryGetValue(d, out var se) && se.Count > 0) list = se;
             else
             {
-                var label = t == "holiday" ? holidays.GetValueOrDefault(d, Scheduling.DayTypes[t]) : Scheduling.DayTypes[t];
-                double? hours = t == "school" && req.FillHours ? cfg.SchoolHoursPerDay : null;
-                list = new() { new ReportEntry { Text = label, Hours = hours is > 0 ? hours : null } };
+                if (Scheduling.IsAbsence(t)) list = new() { Scheduling.AbsenceEntry(t, cfg.HoursPerDay) };
+                else
+                {
+                    var label = t == "holiday" ? holidays.GetValueOrDefault(d, Scheduling.DayTypes[t]) : Scheduling.DayTypes[t];
+                    double? hours = t == "school" && req.FillHours ? cfg.SchoolHoursPerDay : null;
+                    list = new() { new ReportEntry { Text = label, Hours = hours is > 0 ? hours : null } };
+                }
             }
             days.Add(new ReportDay { Date = d, Type = t, Entries = list, SubjectIds = daySubjects.GetValueOrDefault(d) ?? new() });
         }
@@ -415,8 +419,12 @@ public sealed class ReportService
             Check.OneOf("day_type", type, Kinds.DayTypes);
             var entries = (src?.Entries ?? new()).Where(e => e.Text.Trim().Length > 0)
                 .Select(e => new ReportEntry { Text = Kinds.Ws(e.Text), Hours = e.Hours is > 0 ? e.Hours : null }).ToList();
-            if (entries.Count == 0 && type != "work" && type != "free")
+            if (entries.Count == 0 && Scheduling.IsAbsence(type))
+                entries.Add(Scheduling.AbsenceEntry(type, cfg.HoursPerDay));
+            else if (entries.Count == 0 && type != "work" && type != "free")
                 entries.Add(new ReportEntry { Text = Scheduling.DayTypes[type] });
+            else if (Scheduling.IsAbsence(type) && entries.Count == 1 && entries[0].Hours == null && cfg.HoursPerDay > 0)
+                entries[0].Hours = cfg.HoursPerDay; // "Urlaub" typed without hours: still a full day
             var total = type == "school" ? cfg.SchoolHoursPerDay : cfg.HoursPerDay;
             if (cfg.FillHours && entries.Count > 0 && type is "work" or "school" && entries.All(e => e.Hours == null))
             {

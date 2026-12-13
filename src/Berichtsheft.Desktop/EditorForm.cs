@@ -364,6 +364,7 @@ internal sealed class EditorForm : Form
                 }
                 catch (Berichtsheft.Core.AppError) { day.Entries = new() { new ReportEntry { Text = "Berufsschule", Hours = cfg.FillHours ? cfg.SchoolHoursPerDay : null } }; }
             }
+            else if (Scheduling.IsAbsence(type)) day.Entries = new() { Scheduling.AbsenceEntry(type, cfg.HoursPerDay) };
             else day.Entries = new() { new ReportEntry { Text = Ui.DayTypeName(type) } };
         }
         else day.Type = type;
