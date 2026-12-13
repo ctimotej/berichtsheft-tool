@@ -20,7 +20,7 @@ internal sealed class PlanForm : Form
         _grid.Columns.Add(Ui.Col("Art", 20));
         _grid.Columns.Add(Ui.Col("Von", 12));
         _grid.Columns.Add(Ui.Col("Bis", 12));
-        _grid.Columns.Add(Ui.Col("Abteilung / Themen / Fächer", 40));
+        _grid.Columns.Add(Ui.Col("Abteilung / Themen / Lernfelder", 40));
         _grid.Columns.Add(Ui.Col("Notiz", 20));
         _grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) Edit(); };
         Controls.Add(_grid);
@@ -38,7 +38,7 @@ internal sealed class PlanForm : Form
             foreach (var p in s.Plan.List())
             {
                 var what = string.Join(", ", new[] { p.UnitName }.Concat(p.Labels).Where(x => x.Length > 0));
-                if (what.Length == 0 && p.Kind == "school") what = "(Lernfelder des Ausbildungsjahres)";
+                if (what.Length == 0 && p.Kind == "school") what = "(Lernfelder nach Datum)";
                 var i = _grid.Rows.Add(KindNames[Array.IndexOf(Kinds, p.Kind)], Ui.Date(p.StartDate), Ui.Date(p.EndDate), what, p.Note);
                 _grid.Rows[i].Tag = p;
             }
@@ -74,20 +74,57 @@ internal sealed class PlanForm : Form
         var list = new CheckedListBox { CheckOnClick = true, Height = 130, IntegralHeight = false };
         var listLabel = new Label { AutoSize = true, Margin = new Padding(0, 6, 6, 6) };
         var note = new TextBox();
+        var hint = new Label { AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(360, 0) };
         List<DepartmentOut> shown = topics;
+        // the list follows Abteilung (its Themen) or dates (the Lernfelder taught then) until it is changed by hand
+        var touched = false;
+        var filling = false;
+        list.ItemCheck += (_, _) => { if (!filling) touched = true; };
+        string Kind() => Kinds[Math.Max(0, kind.SelectedIndex)];
+
+        void CheckOnly(IEnumerable<int> ids)
+        {
+            var set = ids.ToHashSet();
+            filling = true;
+            for (var i = 0; i < shown.Count; i++) list.SetItemChecked(i, set.Contains(shown[i].Id));
+            filling = false;
+        }
+
+        void Auto()
+        {
+            if (touched) return;
+            var k = Kind();
+            if (k == "rotation") CheckOnly(units.ElementAtOrDefault(unit.SelectedIndex - 1)?.TopicIds ?? new());
+            else if (k == "school")
+                Ui.Try(() =>
+                {
+                    using var s = _host.Open();
+                    CheckOnly(s.Reports.SchoolSubjectsBetween(DateOnly.FromDateTime(from.Value), DateOnly.FromDateTime(to.Value)));
+                });
+        }
 
         void Fill()
         {
-            var k = Kinds[Math.Max(0, kind.SelectedIndex)];
+            var k = Kind();
             shown = k == "school" ? subjects : topics;
-            var keep = existing != null && existing.Kind == k ? existing.DepartmentIds.ToHashSet() : new HashSet<int>();
+            filling = true;
             list.Items.Clear();
-            foreach (var d in shown) list.Items.Add(d.Kind == "school" ? Curriculum.Label(d) : d.Code.Length > 0 ? $"{d.Code}: {d.Name}" : d.Name, keep.Contains(d.Id));
+            foreach (var d in shown) list.Items.Add(d.Kind == "school" ? Curriculum.Label(d) : d.Code.Length > 0 ? $"{d.Code}: {d.Name}" : d.Name);
+            filling = false;
             list.Enabled = k != "vacation";
             unit.Enabled = k == "rotation";
+            hint.Text = k switch
+            {
+                "rotation" => "Die Themen der Abteilung sind vorausgewählt und lassen sich anpassen.",
+                "school" => "Vorausgewählt sind die Lernfelder, die in diesem Zeitraum dran sind (nach Ausbildungsjahr und Datum). Sie lassen sich anpassen.",
+                _ => "Urlaubstage werden als „Urlaub“ mit einem vollen Arbeitstag eingetragen.",
+            };
+            // a saved period keeps its own choice; everything else is preselected
+            touched = false;
+            if (existing != null && existing.Kind == k && existing.DepartmentIds.Count > 0) { CheckOnly(existing.DepartmentIds); touched = true; }
+            else Auto();
         }
-        kind.SelectedIndexChanged += (_, _) => Fill();
-        kind.SelectedIndex = existing != null ? Array.IndexOf(Kinds, existing.Kind) : 0;
+
         if (existing != null)
         {
             from.Value = existing.StartDate.ToDateTime(TimeOnly.MinValue); to.Value = existing.EndDate.ToDateTime(TimeOnly.MinValue);
@@ -95,9 +132,13 @@ internal sealed class PlanForm : Form
             note.Text = existing.Note;
         }
         else unit.SelectedIndex = 0;
+        kind.SelectedIndexChanged += (_, _) => Fill();
+        kind.SelectedIndex = existing != null ? Array.IndexOf(Kinds, existing.Kind) : 0;
+        unit.SelectedIndexChanged += (_, _) => { touched = false; Auto(); };
+        from.ValueChanged += (_, _) => { if (Kind() == "school") Auto(); };
+        to.ValueChanged += (_, _) => { if (Kind() == "school") Auto(); };
 
-        var hint = new Label { Text = "Bei „Einsatz“ ohne Themen werden die Standard-Themen der Abteilung verwendet. Einsatz in der Abteilung „Berufsschule“ macht die Tage zu Schultagen. Berufsschule ohne Lernfelder: die des Ausbildungsjahres.", AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(360, 0) };
-        var content = Ui.Form(("Art:", kind), ("Von:", from), ("Bis:", to), ("Abteilung:", unit), ("Themen / Fächer:", list), ("", hint), ("Notiz:", note));
+        var content = Ui.Form(("Art:", kind), ("Von:", from), ("Bis:", to), ("Abteilung:", unit), ("Themen / Lernfelder:", list), ("", hint), ("Notiz:", note));
         using var dlg = new EditDialog(existing == null ? "Zeitraum hinzufügen" : "Zeitraum ändern", 480, content, () =>
         {
             var k = Kinds[Math.Max(0, kind.SelectedIndex)];
