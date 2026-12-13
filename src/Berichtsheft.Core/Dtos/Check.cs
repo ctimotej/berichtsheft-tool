@@ -14,7 +14,7 @@ public static class Check
         ["training_year"] = "Ausbildungsjahr", ["department_label"] = "Abteilung", ["remarks"] = "Bemerkungen", ["note"] = "Notiz",
         ["count"] = "Anzahl der Einträge", ["count_max"] = "Höchstzahl der Einträge", ["hours_per_day"] = "Stunden pro Arbeitstag",
         ["school_hours_per_day"] = "Stunden pro Schultag", ["default_count"] = "Anzahl der Einträge", ["default_count_max"] = "Höchstzahl der Einträge",
-        ["avoid_recent_reports"] = "Themen der letzten Berichte meiden", ["school_entries_per_day"] = "Einträge pro Schultag",
+        ["avoid_recent_reports"] = "Textbausteine der letzten Berichte nicht wiederholen", ["school_entries_per_day"] = "Einträge pro Schultag",
         ["overdue_days"] = "Tage bis überfällig", ["line_chars"] = "Zeichen pro Zeile", ["department_ids"] = "Themen",
         ["school_department_ids"] = "Lernfelder", ["subject_ids"] = "Lernfelder", ["topic_ids"] = "Themen",
     };

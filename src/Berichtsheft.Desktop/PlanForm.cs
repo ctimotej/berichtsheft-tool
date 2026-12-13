@@ -24,7 +24,7 @@ internal sealed class PlanForm : Form
         _grid.Columns.Add(Ui.Col("Notiz", 20));
         _grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) Edit(); };
         Controls.Add(_grid);
-        Controls.Add(Ui.ButtonBar(DockStyle.Bottom, Ui.Button("Hinzufügen…", (_, _) => AddOrEdit(null), 100), Ui.Button("Ändern…", (_, _) => Edit()),
+        Controls.Add(Ui.ButtonBar(DockStyle.Bottom, Ui.Primary(Ui.Button("Hinzufügen…", (_, _) => AddOrEdit(null), 100)), Ui.Button("Bearbeiten…", (_, _) => Edit()),
             Ui.Button("Löschen", (_, _) => Delete()), Ui.CancelButton(this, "Schließen")));
         Reload();
     }
@@ -139,7 +139,7 @@ internal sealed class PlanForm : Form
         to.ValueChanged += (_, _) => { if (Kind() == "school") Auto(); };
 
         var content = Ui.Form(("Art:", kind), ("Von:", from), ("Bis:", to), ("Abteilung:", unit), ("Themen / Lernfelder:", list), ("", hint), ("Notiz:", note));
-        using var dlg = new EditDialog(existing == null ? "Zeitraum hinzufügen" : "Zeitraum ändern", 480, content, () =>
+        using var dlg = new EditDialog(existing == null ? "Zeitraum hinzufügen" : "Zeitraum bearbeiten", 480, content, () =>
         {
             var k = Kinds[Math.Max(0, kind.SelectedIndex)];
             var data = new PlanPeriodIn

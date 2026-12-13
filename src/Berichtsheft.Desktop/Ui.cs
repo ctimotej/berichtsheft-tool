@@ -95,12 +95,30 @@ internal static class Ui
     }
 
     // ------------------------------------------------------------ layout
+    // One look for every window: 12 px outer spacing, buttons 30 px high and at least 90 px wide (growing with their text),
+    // the main action of a window as accent-colored primary button (see Theme), "…" on buttons that open another window.
+    public const int Gap = 12;
+    public const int ButtonHeight = 30;
+
     public static Label Label(string text) => new() { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 6, 6) };
+
+    private static Button StyledButton(string text, int minWidth)
+    {
+        var b = new Button
+        {
+            Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowOnly, MinimumSize = new Size(Math.Max(90, minWidth), ButtonHeight),
+            Height = ButtonHeight, Padding = new Padding(6, 0, 6, 0), Margin = new Padding(0, 0, 6, 0),
+        };
+        return b;
+    }
+
+    /// <summary>Marks the main action of a window (accent color; one per window).</summary>
+    public static Button Primary(Button b) { Theme.MarkPrimary(b); return b; }
 
     /// <summary>Two-column form: label left, control right. Returns the panel to be docked into a form.</summary>
     public static TableLayoutPanel Form(params (string Label, Control Control)[] rows)
     {
-        var t = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
+        var t = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(Gap) };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         foreach (var (label, control) in rows)
@@ -116,7 +134,7 @@ internal static class Ui
 
     public static Button Button(string text, EventHandler onClick, int width = 100)
     {
-        var b = new Button { Text = text, Width = width, Height = 26, Margin = new Padding(0, 0, 6, 0) };
+        var b = StyledButton(text, width);
         b.Click += onClick;
         return b;
     }
@@ -124,7 +142,7 @@ internal static class Ui
     /// <summary>Row of buttons at the bottom of a window; OK/Cancel buttons are right aligned.</summary>
     public static FlowLayoutPanel ButtonBar(DockStyle dock = DockStyle.Bottom, params Button[] buttons)
     {
-        var p = new FlowLayoutPanel { Dock = dock, AutoSize = true, Padding = new Padding(8), FlowDirection = FlowDirection.LeftToRight };
+        var p = new FlowLayoutPanel { Dock = dock, AutoSize = true, Padding = new Padding(Gap, 8, Gap, Gap), FlowDirection = FlowDirection.LeftToRight };
         p.Controls.AddRange(buttons);
         return p;
     }
@@ -136,8 +154,9 @@ internal static class Ui
             Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false,
             RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = multiSelect,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.Fixed3D,
-            EnableHeadersVisualStyles = true,
+            EnableHeadersVisualStyles = true, ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing, ColumnHeadersHeight = 28,
         };
+        g.RowTemplate.Height = 26;
         return g;
     }
 
@@ -160,7 +179,7 @@ internal static class Ui
 
     public static Button OkButton(Form f, EventHandler? onClick = null, string text = "OK")
     {
-        var b = new Button { Text = text, Width = 90, Height = 26, Margin = new Padding(0, 0, 6, 0) };
+        var b = Primary(StyledButton(text, 90));
         b.Click += onClick ?? ((_, _) => f.DialogResult = DialogResult.OK);
         f.AcceptButton = b;
         return b;
@@ -168,7 +187,8 @@ internal static class Ui
 
     public static Button CancelButton(Form f, string text = "Abbrechen")
     {
-        var b = new Button { Text = text, Width = 90, Height = 26, DialogResult = DialogResult.Cancel };
+        var b = StyledButton(text, 90);
+        b.DialogResult = DialogResult.Cancel;
         f.CancelButton = b;
         return b;
     }

@@ -19,7 +19,7 @@ internal sealed class WeekEntryForm : Form
     public WeekEntryForm(ImportWeek week, IEnumerable<string> unitNames)
     {
         _week = week;
-        Ui.Dialog(this, "Woche erfassen", 640, 690, resizable: true);
+        Ui.Dialog(this, "Woche eintippen", 640, 690, resizable: true);
         _dept.Items.AddRange(unitNames.Cast<object>().ToArray());
 
         var head = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8, 8, 8, 0) };
@@ -136,7 +136,7 @@ internal sealed class ImportForm : Form
         _grid.Columns.Add(Ui.Col("Abteilung", 20)); _grid.Columns.Add(Ui.Col("Einträge", 9)); _grid.Columns.Add(Ui.Col("Status", 35));
         _grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) EditSelected(); };
 
-        _import = Ui.Button("Importieren", (_, _) => Run(), 100);
+        _import = Ui.Primary(Ui.Button("Importieren", (_, _) => Run(), 100));
         _import.Enabled = false;
         var bar = Ui.ButtonBar(DockStyle.Bottom, _import, Ui.CancelButton(this, "Schließen"));
         bar.Controls.Add(_summary);

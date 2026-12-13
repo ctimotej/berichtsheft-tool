@@ -109,7 +109,7 @@ internal sealed class NewReportForm : Form
             var info = _info = s.Reports.WeekInfo(DateOnly.FromDateTime(_day.Value));
             _week.Text = $"KW {info.CalendarWeek}/{info.Year}: {Ui.Date(info.StartDate)} – {Ui.Date(info.EndDate)}, Nr. {info.ReportNumber}"
                 + (info.TrainingYear.Length > 0 ? $", {info.TrainingYear}. Ausbildungsjahr" : "")
-                + (info.ExistingReportId != null ? "\n(für diese Woche gibt es bereits einen Bericht)" : "");
+                + (info.ExistingReportId != null ? "\n(für diese Woche gibt es schon einen Bericht)" : "");
             for (var i = 0; i < 5; i++)
             {
                 var d = info.StartDate.AddDays(i);

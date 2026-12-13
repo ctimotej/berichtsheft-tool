@@ -24,7 +24,7 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _fill = new() { Text = "Stunden automatisch auf die Einträge verteilen", AutoSize = true };
     private readonly CheckBox _school = new() { Text = "Berufsschultage mit Unterrichtsthemen füllen", AutoSize = true };
     private readonly CheckBox _schoolByDate = new() { Text = "Lernfelder nach Datum wählen (der Reihe nach über das Ausbildungsjahr)", AutoSize = true };
-    private readonly CheckBox _tray = new() { Text = "Im Infobereich (Systray) laufen; Strg+Umschalt+B öffnet das Programm", AutoSize = true };
+    private readonly CheckBox _tray = new() { Text = "Im Infobereich weiterlaufen; Strg+Umschalt+B öffnet das Programm", AutoSize = true };
     private readonly CheckBox _autostart = new() { Text = "Mit Windows starten (versteckt im Infobereich)", AutoSize = true };
     private readonly CheckBox _reminder = new() { Text = "Erinnern, wenn ein Bericht fehlt (freitags und für frühere Wochen)", AutoSize = true };
     private readonly CheckBox _trainerMode = new() { Text = "Ausbilder-Modus anbieten (Menü „Ansicht“): Berichtshefte per Drag & Drop unterschreiben", AutoSize = true };
@@ -61,7 +61,7 @@ internal sealed class SettingsForm : Form
             ("Name:", _name), ("Ausbildungsbetrieb:", _company), ("Beruf / Fachrichtung:", _profession), ("", _professionHint),
             ("Ausbildungsbeginn:", _start), ("Ausbildungsende:", _end), ("Bundesland (Feiertage):", _state),
             ("Stunden pro Arbeitstag:", _hours), ("Stunden pro Schultag:", _schoolHours),
-            ("Einträge (von – bis pro Tag):", countRow), ("Themen der letzten Berichte meiden:", _recent),
+            ("Einträge (von – bis pro Tag):", countRow), ("Textbausteine nicht wiederholen aus den letzten … Berichten:", _recent),
             ("", _fill), ("", _school), ("", _schoolByDate), ("", _tray), ("", _autostart), ("", _reminder), ("", _trainerMode), ("Einträge pro Schultag:", _schoolEntries),
             ("Als überfällig zeigen nach (Tagen):", _overdue), ("Speichern als:", _saveFormat), ("Standard-Unterschrift:", sigRow));
         form.Dock = DockStyle.Fill;

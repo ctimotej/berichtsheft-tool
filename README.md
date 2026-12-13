@@ -127,6 +127,7 @@ dotnet test
 - [docs/INSTALL-EXE.md](docs/INSTALL-EXE.md) – build `Berichtsheft.exe` and hand it out
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) – stack, layers, data model, extension points, roadmap
 - [docs/TEMPLATES.md](docs/TEMPLATES.md) – placeholder reference, adding your own template, line wrapping
+- [docs/UI-GUIDE.md](docs/UI-GUIDE.md) – the words and the look used throughout the program
 
 ## About the signature
 

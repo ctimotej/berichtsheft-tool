@@ -119,7 +119,7 @@ internal sealed class MainForm : Form
             new ToolStripSeparator(),
             Item("&Beenden", Keys.None, (_, _) => Quit())));
         menu.Items.Add(Menu("&Bericht",
-            Item("&Bearbeiten", Keys.Enter, (_, _) => EditSelected()),
+            Item("&Bearbeiten…", Keys.Enter, (_, _) => EditSelected()),
             Item("In &Word öffnen", Keys.None, (_, _) => OpenInWord()),
             Item("&Speichern unter…", Keys.Control | Keys.S, (_, _) => SaveAs()),
             Item("&Unterschreiben…", Keys.None, (_, _) => Sign()),
@@ -148,8 +148,8 @@ internal sealed class MainForm : Form
         }
 
         var buttons = Ui.ButtonBar(DockStyle.Bottom,
-            Ui.Button("Neuer Bericht…", (_, _) => NewReport(), 120),
-            Ui.Button("Bearbeiten", (_, _) => EditSelected()),
+            Ui.Primary(Ui.Button("Neuer Bericht…", (_, _) => NewReport(), 120)),
+            Ui.Button("Bearbeiten…", (_, _) => EditSelected()),
             Ui.Button("In Word öffnen", (_, _) => OpenInWord(), 110),
             Ui.Button("Unterschreiben…", (_, _) => Sign(), 110),
             Ui.Button("Löschen", (_, _) => DeleteSelected()));

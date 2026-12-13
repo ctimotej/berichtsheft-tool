@@ -21,7 +21,7 @@ internal sealed class TemplatesForm : Form
         _grid.SelectionChanged += (_, _) => ShowDetail();
         Controls.Add(_grid);
         Controls.Add(_detail);
-        Controls.Add(Ui.ButtonBar(DockStyle.Bottom, Ui.Button("Hinzufügen…", (_, _) => Add(), 100), Ui.Button("Aktivieren", (_, _) => ActivateSelected()),
+        Controls.Add(Ui.ButtonBar(DockStyle.Bottom, Ui.Primary(Ui.Button("Hinzufügen…", (_, _) => Add(), 100)), Ui.Button("Aktivieren", (_, _) => ActivateSelected()),
             Ui.Button("Zeichen/Zeile…", (_, _) => LineChars(), 110), Ui.Button("Speichern unter…", (_, _) => Download(), 110),
             Ui.Button("Löschen", (_, _) => Delete()), Ui.CancelButton(this, "Schließen")));
         Reload();

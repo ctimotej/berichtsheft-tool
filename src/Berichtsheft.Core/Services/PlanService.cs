@@ -33,7 +33,7 @@ public sealed class PlanService
         if (data.Kind != "vacation")
         {
             var valid = _db.Departments.Where(d => d.Kind == kind).Select(d => d.Id).ToHashSet();
-            if (data.DepartmentIds.Any(i => !valid.Contains(i))) throw new InvalidInputError("Mindestens ein gewähltes Thema bzw. Fach existiert nicht (mehr).");
+            if (data.DepartmentIds.Any(i => !valid.Contains(i))) throw new InvalidInputError("Mindestens ein gewähltes Thema bzw. Lernfeld existiert nicht (mehr).");
         }
         var clash = _db.PlanPeriods.AsNoTracking()
             .Where(p => p.Kind == data.Kind && p.Id != exceptId && p.StartDate <= data.EndDate && p.EndDate >= data.StartDate)

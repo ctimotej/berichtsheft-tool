@@ -26,7 +26,7 @@ internal sealed class BulkForm : Form
         _grid.Columns.Add(Ui.Col("Zeitraum", 26));
         _grid.Columns.Add(Ui.Col("Abteilung / Themen", 42));
         _grid.Columns.Add(Ui.Col("Aktion", 26));
-        _create = Ui.Button("Erstellen", (_, _) => Ui.Try(() => Run(dryRun: false)), 90);
+        _create = Ui.Primary(Ui.Button("Erstellen", (_, _) => Ui.Try(() => Run(dryRun: false)), 90));
         _create.Enabled = false;
         var bar = Ui.ButtonBar(DockStyle.Bottom, _create, Ui.CancelButton(this, "Schließen"));
         bar.Controls.Add(_summary);

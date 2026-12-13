@@ -23,7 +23,7 @@ internal sealed class ExamForm : Form
         range.Controls.AddRange(new Control[] { _all, Ui.Label("Von:"), _from, Ui.Label("Bis:"), _to });
         var opts = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, Padding = new Padding(10, 6, 10, 0), WrapContents = false };
         opts.Controls.AddRange(new Control[] { _pdf, _zip, _sign });
-        var export = Ui.Button("Exportieren…", (_, _) => Export(), 110);
+        var export = Ui.Primary(Ui.Button("Exportieren…", (_, _) => Export(), 110));
         Controls.Add(_info);
         Controls.Add(opts);
         Controls.Add(range);

@@ -21,16 +21,16 @@ internal sealed class CatalogForm : Form
 
         _units.Columns.Add(Ui.Col("Abteilung", 30)); _units.Columns.Add(Ui.Col("Standard-Themen", 60)); _units.Columns.Add(Ui.Col("Aktiv", 10));
         _deps.Columns.Add(Ui.Col("Art", 14)); _deps.Columns.Add(Ui.Col("Kürzel", 10)); _deps.Columns.Add(Ui.Col("Name", 40));
-        _deps.Columns.Add(Ui.Col("Bausteine", 12)); _deps.Columns.Add(Ui.Col("Aktiv", 10));
-        _snips.Columns.Add(Ui.Col("Thema / Fach", 25)); _snips.Columns.Add(Ui.Col("Text", 65)); _snips.Columns.Add(Ui.Col("Aktiv", 10));
+        _deps.Columns.Add(Ui.Col("Textbausteine", 12)); _deps.Columns.Add(Ui.Col("Aktiv", 10));
+        _snips.Columns.Add(Ui.Col("Thema / Lernfeld", 25)); _snips.Columns.Add(Ui.Col("Text", 65)); _snips.Columns.Add(Ui.Col("Aktiv", 10));
 
         _tabs.TabPages.Add(Tab("Textbausteine", _snips, SnippetTop(),
-            ("Hinzufügen…", () => EditSnippet(null)), ("Ändern…", () => EditSnippet(Snippet())), ("Löschen", DeleteSnippets),
+            ("Hinzufügen…", () => EditSnippet(null)), ("Bearbeiten…", () => EditSnippet(Snippet())), ("Löschen", DeleteSnippets),
             ("Importieren…", ImportSnippets), ("Exportieren…", ExportSnippets)));
-        _tabs.TabPages.Add(Tab("Themen und Fächer", _deps, null,
-            ("Hinzufügen…", () => EditDepartment(null)), ("Ändern…", () => EditDepartment(Dep())), ("Löschen", DeleteDepartment)));
+        _tabs.TabPages.Add(Tab("Themen und Lernfelder", _deps, null,
+            ("Hinzufügen…", () => EditDepartment(null)), ("Bearbeiten…", () => EditDepartment(Dep())), ("Löschen", DeleteDepartment)));
         _tabs.TabPages.Add(Tab("Abteilungen", _units, null,
-            ("Hinzufügen…", () => EditUnit(null)), ("Ändern…", () => EditUnit(Unit())), ("Löschen", DeleteUnit)));
+            ("Hinzufügen…", () => EditUnit(null)), ("Bearbeiten…", () => EditUnit(Unit())), ("Löschen", DeleteUnit)));
         Controls.Add(_tabs);
         Controls.Add(Ui.ButtonBar(DockStyle.Bottom, Ui.CancelButton(this, "Schließen")));
         _snips.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) EditSnippet(Snippet()); };
@@ -43,7 +43,7 @@ internal sealed class CatalogForm : Form
     private Control SnippetTop()
     {
         var p = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6) };
-        p.Controls.AddRange(new Control[] { Ui.Label("Thema/Fach:"), _filter, Ui.Label("Suche:"), _search });
+        p.Controls.AddRange(new Control[] { Ui.Label("Thema / Lernfeld:"), _filter, Ui.Label("Suche:"), _search });
         return p;
     }
 
@@ -82,7 +82,7 @@ internal sealed class CatalogForm : Form
             _deps.Rows.Clear();
             foreach (var d in _depList)
             {
-                var i = _deps.Rows.Add(d.Kind == "school" ? "Fach" : "Thema", d.Code, DisplayName(d), d.SnippetCount, d.Active ? "ja" : "");
+                var i = _deps.Rows.Add(d.Kind == "school" ? "Lernfeld" : "Thema", d.Code, DisplayName(d), d.SnippetCount, d.Active ? "ja" : "");
                 _deps.Rows[i].Tag = d;
             }
             _units.Rows.Clear();
@@ -126,14 +126,14 @@ internal sealed class CatalogForm : Form
     {
         var dep = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
         dep.Items.AddRange(_depList.Select(d => (object)DepLabel(d)).ToArray());
-        if (_depList.Count == 0) { Ui.Info("Bitte zuerst ein Thema oder Fach anlegen."); return; }
+        if (_depList.Count == 0) { Ui.Info("Bitte zuerst ein Thema oder Lernfeld anlegen."); return; }
         var text = new TextBox { Multiline = true, Height = 90, ScrollBars = ScrollBars.Vertical };
         var active = new CheckBox { Text = "Aktiv", Checked = sn?.Active ?? true, AutoSize = true };
         var filterDep = _filter.SelectedIndex > 0 ? _filter.SelectedIndex - 1 : 0;
         dep.SelectedIndex = sn != null ? Math.Max(0, _depList.FindIndex(d => d.Id == sn.DepartmentId)) : Math.Min(filterDep, _depList.Count - 1);
         text.Text = sn?.Text ?? "";
-        var content = Ui.Form(("Thema / Fach:", dep), ("Text:", text), ("", active));
-        using var dlg = new EditDialog(sn == null ? "Textbaustein hinzufügen" : "Textbaustein ändern", 520, content, () => Ui.Try(() =>
+        var content = Ui.Form(("Thema / Lernfeld:", dep), ("Text:", text), ("", active));
+        using var dlg = new EditDialog(sn == null ? "Textbaustein hinzufügen" : "Textbaustein bearbeiten", 520, content, () => Ui.Try(() =>
         {
             var data = new SnippetIn { DepartmentId = _depList[dep.SelectedIndex].Id, Text = text.Text, Active = active.Checked, Category = sn?.Category ?? "", Difficulty = sn?.Difficulty ?? "", Tags = sn?.Tags ?? new() };
             data.Validate();
@@ -161,7 +161,7 @@ internal sealed class CatalogForm : Form
         {
             using var s = _host.Open();
             var r = s.Catalog.ImportFile(File.ReadAllBytes(dlg.FileName), Path.GetFileName(dlg.FileName), replace);
-            Ui.Info($"{r.SnippetsCreated} Textbausteine und {r.DepartmentsCreated} Themen/Fächer importiert, {r.SnippetsSkipped} übersprungen (schon vorhanden).");
+            Ui.Info($"{r.SnippetsCreated} Textbausteine und {r.DepartmentsCreated} Themen/Lernfelder importiert, {r.SnippetsSkipped} übersprungen (schon vorhanden).");
         });
         ReloadAll();
     }
@@ -181,14 +181,14 @@ internal sealed class CatalogForm : Form
     private void EditDepartment(DepartmentOut? d)
     {
         var kind = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
-        kind.Items.AddRange(new object[] { "Thema (Tätigkeit im Betrieb)", "Fach (Berufsschule)" });
+        kind.Items.AddRange(new object[] { "Thema (Tätigkeit im Betrieb)", "Lernfeld (Berufsschule)" });
         kind.SelectedIndex = d?.Kind == "school" ? 1 : 0;
         var code = new TextBox { Text = d?.Code ?? "", MaxLength = 20 };
         var name = new TextBox { Text = d?.Name ?? "" };
         var desc = new TextBox { Text = d?.Description ?? "" };
         var active = new CheckBox { Text = "Aktiv", Checked = d?.Active ?? true, AutoSize = true };
         var content = Ui.Form(("Art:", kind), ("Kürzel (z. B. LF 3):", code), ("Name:", name), ("Beschreibung:", desc), ("", active));
-        using var dlg = new EditDialog(d == null ? "Thema / Fach hinzufügen" : "Thema / Fach ändern", 460, content, () => Ui.Try(() =>
+        using var dlg = new EditDialog(d == null ? "Thema / Lernfeld hinzufügen" : "Thema / Lernfeld bearbeiten", 460, content, () => Ui.Try(() =>
         {
             var data = new DepartmentIn { Name = name.Text, Kind = kind.SelectedIndex == 1 ? "school" : "topic", Code = code.Text.Trim(), Description = desc.Text, Active = active.Checked, SortOrder = d?.SortOrder ?? 0 };
             data.Validate();
@@ -215,7 +215,7 @@ internal sealed class CatalogForm : Form
         foreach (var t in topics) list.Items.Add(t.Name, u?.TopicIds.Contains(t.Id) ?? false);
         var active = new CheckBox { Text = "Aktiv", Checked = u?.Active ?? true, AutoSize = true };
         var content = Ui.Form(("Name:", name), ("Standard-Themen:", list), ("", active));
-        using var dlg = new EditDialog(u == null ? "Abteilung hinzufügen" : "Abteilung ändern", 460, content, () => Ui.Try(() =>
+        using var dlg = new EditDialog(u == null ? "Abteilung hinzufügen" : "Abteilung bearbeiten", 460, content, () => Ui.Try(() =>
         {
             var data = new UnitIn
             {

@@ -40,8 +40,8 @@ internal sealed class TrainerPanel : UserControl
         _grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0 && _grid.Rows[e.RowIndex].Tag is string file) Ui.Try(() => Ui.OpenFile(file)); };
 
         var bar = Ui.ButtonBar(DockStyle.Bottom,
-            Ui.Button("Dateien wählen…", (_, _) => PickFiles(), 120),
-            Ui.Button("Unterschrift…", (_, _) => SetSignature(), 100),
+            Ui.Primary(Ui.Button("Dateien wählen…", (_, _) => PickFiles(), 120)),
+            Ui.Button("Unterschrift festlegen…", (_, _) => SetSignature(), 100),
             Ui.Button("Ordner öffnen", (_, _) => OpenFolder(), 100),
             Ui.Button("Liste leeren", (_, _) => _grid.Rows.Clear(), 90));
         bar.Controls.Add(_alsoPdf);

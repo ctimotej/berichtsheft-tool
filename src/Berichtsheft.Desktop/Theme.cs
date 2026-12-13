@@ -41,6 +41,16 @@ internal static class Theme
     private static bool _started;
     private static readonly ConditionalWeakTable<Control, object> Hooked = new();
     private static readonly ConditionalWeakTable<ToolStrip, object> StripModes = new();
+    private static readonly ConditionalWeakTable<Button, object> PrimaryButtons = new();
+    /// <summary>Accent of primary buttons (Windows 11 blue), with white text in both modes.</summary>
+    private static readonly Color AccentLight = Color.FromArgb(0, 103, 192), AccentDark = Color.FromArgb(0, 120, 212);
+
+    /// <summary>Marks the main button of a window; it is drawn in the accent color.</summary>
+    public static void MarkPrimary(Button b)
+    {
+        if (!PrimaryButtons.TryGetValue(b, out _)) PrimaryButtons.Add(b, new object());
+        Apply(b);
+    }
     private static readonly ToolStripRenderer DarkRenderer = new DarkStripRenderer();
 
     /// <summary>Reads the Windows setting once and starts listening for changes. Call before the first window is created.</summary>
@@ -122,6 +132,16 @@ internal static class Theme
                 StyleGrid(g, p);
                 NativeDark(g, dark);
                 break;
+            case Button b when PrimaryButtons.TryGetValue(b, out _):
+                var accent = dark ? AccentDark : AccentLight;
+                b.FlatStyle = FlatStyle.Flat;
+                b.UseVisualStyleBackColor = false;
+                b.BackColor = accent;
+                b.ForeColor = Color.White;
+                b.FlatAppearance.BorderColor = accent;
+                b.FlatAppearance.MouseOverBackColor = ControlPaint.Light(accent, 0.15f);
+                b.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(accent, 0.1f);
+                break;
             case Button b:
                 b.FlatStyle = dark ? FlatStyle.Flat : FlatStyle.Standard;
                 b.BackColor = dark ? p.Button : Color.Empty;
@@ -149,6 +169,11 @@ internal static class Theme
                 if (dark) strip.RenderMode = ToolStripRenderMode.ManagerRenderMode;
                 else if (StripModes.TryGetValue(strip, out var mode)) strip.RenderMode = (ToolStripRenderMode)mode;
                 strip.ForeColor = dark ? p.Text : Color.Empty;
+                break;
+            case TabPage tp:
+                tp.UseVisualStyleBackColor = !dark;
+                tp.BackColor = dark ? p.Back : Color.Empty;
+                tp.ForeColor = dark ? p.Text : Color.Empty;
                 break;
             case DateTimePicker:
                 break; // drawn by Windows without color support: stays light

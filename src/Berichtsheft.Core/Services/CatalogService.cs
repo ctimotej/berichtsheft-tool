@@ -38,7 +38,7 @@ public sealed class CatalogService
 
     public List<int> ActiveIds(string kind) => ListDepartments(onlyActive: true, kind: kind).Select(d => d.Id).ToList();
 
-    private DepartmentEntity GetDepartment(int id) => _db.Departments.Find(id) ?? throw new NotFoundError("Das Thema bzw. Fach wurde nicht gefunden.");
+    private DepartmentEntity GetDepartment(int id) => _db.Departments.Find(id) ?? throw new NotFoundError("Das Thema bzw. Lernfeld wurde nicht gefunden.");
 
     private DepartmentOut OutOf(int id) => ListDepartments().First(d => d.Id == id);
 
@@ -46,7 +46,7 @@ public sealed class CatalogService
     {
         var lower = name.ToLower();
         if (_db.Departments.Any(d => d.Name.ToLower() == lower && d.Id != exceptId))
-            throw new InvalidInputError($"Es gibt schon ein Thema oder Fach mit dem Namen „{name}“.", "name");
+            throw new InvalidInputError($"Es gibt schon ein Thema oder Lernfeld mit dem Namen „{name}“.", "name");
     }
 
     public DepartmentOut CreateDepartment(DepartmentIn data)

@@ -160,7 +160,7 @@ public sealed class ReportService
         if (year >= 3 && spec == null && list.Any(d => Curriculum.Parse(d)?.Variant != null))
             hint = "Für das 3. Ausbildungsjahr bitte in den Einstellungen den Beruf (Fachrichtung) wählen – sonst werden die Lernfelder 10–12 aller Fachrichtungen gemischt.";
         if (list.Count == 0)
-            return (subjects.Select(d => d.Id).ToList(), $"Für das {Math.Min(year, 3)}. Ausbildungsjahr sind keine Lernfelder angelegt – es wurden alle Fächer verwendet.");
+            return (subjects.Select(d => d.Id).ToList(), $"Für das {Math.Min(year, 3)}. Ausbildungsjahr sind keine Lernfelder angelegt – es wurden alle Lernfelder verwendet.");
         return (list.Select(d => d.Id).ToList(), hint);
     }
 
@@ -327,7 +327,7 @@ public sealed class ReportService
         catch (NotEnoughSnippetsError)
         {
             if (!pool.Values.Any(v => v.Count > 0))
-                return (new(), new() { "Für die gewählten Fächer sind keine Themen hinterlegt – Schultage enthalten nur „Berufsschule“." });
+                return (new(), new() { "Für die gewählten Lernfelder sind keine Textbausteine hinterlegt – Schultage enthalten nur „Berufsschule“." });
             result = Ctx.Generator.Generate(pool, total, new GenerationOptions { AvoidDuplicates = false, EvenDistribution = true, AvoidSnippetIds = recent, Seed = seed });
             warnings.Add("Zu wenige Themen für die Schultage – einige Themen kommen mehrfach vor.");
         }
@@ -343,17 +343,17 @@ public sealed class ReportService
         return (outp, warnings);
     }
 
-    /// <summary>New topics for one school day from the chosen subjects (editor: 'Fächer wählen').</summary>
+    /// <summary>New topics for one school day from the chosen subjects (editor: 'Lernfelder…').</summary>
     public List<ReportEntry> SchoolDayEntries(int reportId, SchoolDayRequest req)
     {
         var r = Get(reportId);
         if (!(r.StartDate <= req.Date && req.Date <= r.EndDate)) throw new InvalidInputError("Der Tag liegt außerhalb des Berichtszeitraums.");
         var deps = Catalog.ListDepartments(kind: "school").ToDictionary(d => d.Id);
-        if (req.SubjectIds.Any(i => !deps.ContainsKey(i))) throw new InvalidInputError("Mindestens ein gewähltes Fach existiert nicht (mehr).");
+        if (req.SubjectIds.Any(i => !deps.ContainsKey(i))) throw new InvalidInputError("Mindestens ein gewähltes Lernfeld existiert nicht (mehr).");
         var cfg = SettingsSvc.Get();
         var fill = Opt(r, "fill_hours", cfg.FillHours);
         var (outp, _) = SchoolEntries(new() { req.Date }, req.SubjectIds, cfg, new(), null, fill, req.ExcludeSnippetIds.ToHashSet(), req.Count);
-        if (outp.Count == 0) throw new InvalidInputError("Für die gewählten Fächer sind keine Themen hinterlegt.");
+        if (outp.Count == 0) throw new InvalidInputError("Für die gewählten Lernfelder sind keine Textbausteine hinterlegt.");
         return outp[req.Date];
     }
 
