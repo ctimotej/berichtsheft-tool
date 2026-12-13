@@ -70,7 +70,9 @@ know the database – they are pure and unit-testable.
 
 Databases that this version cannot upgrade (unknown migrations, not a database of this program) are never changed:
 `Data/DatabaseGuard.cs` moves them aside as `berichtsheft.alt-<timestamp>.db` and the program starts with a fresh database
-(old Word reports can be read back with *Eigene Berichte importieren*).
+(old reports – .docx, .doc or .pdf – can be read back with *Eigene Berichte importieren*: `ReportFileReader` picks
+`DocxReportReader` or `PdfReportReader`; the PDF reader rebuilds the table rows from word positions and hands them to the
+same row logic).
 
 Entries are stored as JSON inside the report: they are always edited and saved as a whole week, and
 entries are copies (editing a snippet later must not change old reports). `snippet_id` is kept for

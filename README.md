@@ -70,8 +70,10 @@ from the plan) → edit the lines → *Unterschreiben* → *In Word öffnen* / *
   Saved signatures are encrypted with Windows (DPAPI, current user): they are not readable in the database or in backups, but also not
   on another PC or Windows account. If a signature cannot be decrypted the program asks for a new one and deletes the unreadable
   value after 3 program starts.
-- **Import of your own weeks:** *Datei > Eigene Berichte importieren* takes weeks you wrote by hand – filled-in Word files
-  of the usual Ausbildungsnachweis form (several at once) or typed in (one line per entry, optional `| Stunden`).
+- **Import of your own weeks:** *Datei > Eigene Berichte importieren* takes weeks you wrote by hand – filled-in files
+  of the usual Ausbildungsnachweis form as `.docx`, `.doc` or `.pdf` (several at once) or typed in (one line per entry,
+  optional `| Stunden`). `.doc` needs Word or LibreOffice on the PC; PDFs must contain text (scans can't be read – type
+  those weeks in).
   A list shows what will happen per week and lets you correct it first; existing weeks are skipped. Imported reports
   behave like generated ones (signing, PDF/Word, coverage, bulk export) – only "regenerate" is disabled for them.
 - **Sign and export a period:** *Datei > Berichte unterschreiben und exportieren* signs all unsigned reports in a

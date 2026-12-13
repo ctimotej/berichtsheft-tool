@@ -4,7 +4,7 @@ using Berichtsheft.Core.Templating;
 
 namespace Berichtsheft.Desktop;
 
-/// <summary>Type in or edit one week that was written by hand (also used to fix what was read from a Word file).</summary>
+/// <summary>Type in or edit one week that was written by hand (also used to fix what was read from a file).</summary>
 internal sealed class WeekEntryForm : Form
 {
     private readonly ImportWeek _week;
@@ -105,7 +105,7 @@ internal sealed class WeekEntryForm : Form
     }
 }
 
-/// <summary>Brings weeks that were written by hand into the program (from Word files or typed in), so they get
+/// <summary>Brings weeks that were written by hand into the program (from Word or PDF files or typed in), so they get
 /// the same features as generated reports: signing, PDF, bulk export, coverage.</summary>
 internal sealed class ImportForm : Form
 {
@@ -123,11 +123,11 @@ internal sealed class ImportForm : Form
         var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
         top.Controls.Add(new Label
         {
-            Text = "Bereits von Hand geschriebene Wochen übernehmen – aus Word-Dateien im Nachweis-Formular oder direkt eingetippt.",
+            Text = "Bereits von Hand geschriebene Wochen übernehmen – aus Word- oder PDF-Dateien im Nachweis-Formular oder direkt eingetippt. Eingescannte PDFs bitte eintippen.",
             AutoSize = true, Margin = new Padding(0, 0, 0, 6),
         });
         top.SetFlowBreak(top.Controls[0], true);
-        top.Controls.Add(Ui.Button("Word-Dateien…", (_, _) => AddFiles(), 110));
+        top.Controls.Add(Ui.Button("Dateien wählen…", (_, _) => AddFiles(), 110));
         top.Controls.Add(Ui.Button("Woche eintippen…", (_, _) => AddManual(), 120));
         top.Controls.Add(Ui.Button("Bearbeiten…", (_, _) => EditSelected(), 90));
         top.Controls.Add(Ui.Button("Entfernen", (_, _) => RemoveSelected(), 80));
@@ -153,14 +153,14 @@ internal sealed class ImportForm : Form
 
     private void AddFiles()
     {
-        using var dlg = new OpenFileDialog { Filter = "Word-Dokumente (*.docx)|*.docx", Multiselect = true, Title = "Ausgefüllte Ausbildungsnachweise wählen" };
+        using var dlg = new OpenFileDialog { Filter = "Berichte (*.docx;*.doc;*.pdf)|*.docx;*.doc;*.pdf|Word-Dokumente (*.docx;*.doc)|*.docx;*.doc|PDF-Dateien (*.pdf)|*.pdf", Multiselect = true, Title = "Ausgefüllte Ausbildungsnachweise wählen" };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         var problems = new List<string>();
         foreach (var file in dlg.FileNames.OrderBy(f => f))
         {
             try
             {
-                var w = DocxReportReader.Read(File.ReadAllBytes(file), Path.GetFileName(file));
+                var w = ReportFileReader.Read(File.ReadAllBytes(file), Path.GetFileName(file), _host.Context.Converter);
                 if (w.Warnings.Count > 0) problems.Add($"{w.Source}: {string.Join(" ", w.Warnings)}");
                 _weeks.Add(w);
             }
